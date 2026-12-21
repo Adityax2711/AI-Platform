@@ -3,368 +3,834 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Hiring Intelligence Platform</title>
-    <meta name="description" content="AI-powered hiring prediction system with advanced machine learning for smarter recruitment decisions.">
+    <title>HireAI — Intelligent Recruitment SaaS Platform</title>
+    <meta name="description" content="Modern AI recruitment and candidate evaluation platform powered by machine learning.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='script.css') }}">
 </head>
 <body>
 
-    <!-- ═══ Custom Cursor ═══ -->
-    <div id="cursor-dot"></div>
-    <div id="cursor-ring"></div>
-
-    <!-- ═══ Toast Container ═══ -->
-    <div id="toast-container"></div>
-
-    <!-- ═══ Confetti Canvas ═══ -->
-    <canvas id="confetti-canvas"></canvas>
-
-    <!-- ═══ 3D Neural Net Canvas ═══ -->
-    <canvas id="bg-canvas"></canvas>
-
-    <!-- ═══ Animated Orbs ═══ -->
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-
-    <!-- ═══ Main Layout ═══ -->
-    <div class="page-wrapper">
-
-        <!-- ── Header ── -->
-        <header class="site-header">
-            <div class="logo-mark">
-                <div class="logo-icon">
-                    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="20" cy="20" r="18" stroke="url(#logoGrad)" stroke-width="2"/>
-                        <path d="M12 20 L20 12 L28 20 L20 28 Z" fill="url(#logoGrad)" opacity="0.8"/>
-                        <circle cx="20" cy="20" r="4" fill="white"/>
-                        <defs>
-                            <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40">
-                                <stop offset="0%" stop-color="#a855f7"/>
-                                <stop offset="100%" stop-color="#3b82f6"/>
-                            </linearGradient>
-                        </defs>
-                    </svg>
-                </div>
-                <span class="logo-text">HireAI</span>
-            </div>
-            <nav class="header-nav">
-                <a href="#features" class="nav-link">Features</a>
-                <a href="#form-card" class="nav-link">Predict</a>
-            </nav>
-            <div class="header-badge">
-                <span class="pulse-dot"></span>
-                <span>ML Model Active</span>
-            </div>
-        </header>
-
-        <!-- ── Hero Section ── -->
-        <section class="hero-section">
-            <div class="hero-tag">
-                <span class="tag-icon">⚡</span>
-                <span>Powered by Advanced Machine Learning</span>
-            </div>
-            <h1 class="hero-title">
-                <span class="title-line">Intelligent</span>
-                <span class="title-line gradient-text" id="typewriter-text"></span>
-            </h1>
-            <p class="hero-sub">Submit candidate metrics and let our AI model deliver an instant, data-driven hiring decision with precision scoring.</p>
-            <div class="hero-cta-row">
-                <a href="#form-card" class="cta-primary">
-                    <span>Start Analysis</span>
-                    <span class="cta-arrow">↓</span>
-                </a>
-                <a href="#features" class="cta-ghost">How it works</a>
-            </div>
-        </section>
-
-        <!-- ── Animated Stats Row ── -->
-        <div class="stats-row">
-            <div class="stat-pill">
-                <span class="stat-num" data-target="98.4" data-suffix="%" data-decimal="1">0%</span>
-                <span class="stat-label">Accuracy</span>
-            </div>
-            <div class="stat-divider"></div>
-            <div class="stat-pill">
-                <span class="stat-num" data-target="6" data-suffix="">0</span>
-                <span class="stat-label">Parameters</span>
-            </div>
-            <div class="stat-divider"></div>
-            <div class="stat-pill">
-                <span class="stat-num" data-target="500" data-suffix="+" data-prefix="">0</span>
-                <span class="stat-label">Predictions Made</span>
-            </div>
-            <div class="stat-divider"></div>
-            <div class="stat-pill">
-                <span class="stat-num" data-target="99" data-suffix="ms">&lt;1s</span>
-                <span class="stat-label">Inference Time</span>
-            </div>
-        </div>
-
-        <!-- ── Feature Cards Section ── -->
-        <section class="features-section" id="features">
-            <div class="section-label">
-                <span class="section-label-line"></span>
-                <span>Why HireAI</span>
-                <span class="section-label-line"></span>
-            </div>
-            <div class="feature-grid">
-                <div class="feature-card" data-delay="0">
-                    <div class="feature-card-glow"></div>
-                    <div class="feature-icon-wrap">
-                        <span class="feature-icon">🧠</span>
-                    </div>
-                    <h3 class="feature-title">Neural Prediction</h3>
-                    <p class="feature-desc">Trained on thousands of hiring decisions, our model learns the subtle patterns behind successful placements.</p>
-                    <div class="feature-tag">ML-Powered</div>
-                </div>
-                <div class="feature-card" data-delay="100">
-                    <div class="feature-card-glow"></div>
-                    <div class="feature-icon-wrap">
-                        <span class="feature-icon">⚡</span>
-                    </div>
-                    <h3 class="feature-title">Instant Results</h3>
-                    <p class="feature-desc">Get a complete hiring analysis with confidence scores, role fit percentages, and ranking — all in under a second.</p>
-                    <div class="feature-tag">Real-Time</div>
-                </div>
-                <div class="feature-card" data-delay="200">
-                    <div class="feature-card-glow"></div>
-                    <div class="feature-icon-wrap">
-                        <span class="feature-icon">🎯</span>
-                    </div>
-                    <h3 class="feature-title">Role-Specific AI</h3>
-                    <p class="feature-desc">Predictions adapt to the target job role and education level, ensuring context-aware accuracy for every candidate.</p>
-                    <div class="feature-tag">Adaptive</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ── Candidate Strength Meter ── -->
-        <div class="strength-meter-wrap" id="strength-meter-wrap">
-            <div class="strength-header">
-                <span class="strength-title">
-                    <span class="strength-icon">📊</span>
-                    Live Candidate Strength
-                </span>
-                <span class="strength-score" id="strength-score">—</span>
-            </div>
-            <div class="strength-track">
-                <div class="strength-fill" id="strength-fill"></div>
-                <div class="strength-markers">
-                    <span>Weak</span>
-                    <span>Average</span>
-                    <span>Strong</span>
-                    <span>Elite</span>
-                </div>
-            </div>
-            <div class="strength-badges" id="strength-badges"></div>
-        </div>
-
-        <!-- ── Main Form Card ── -->
-        <div class="form-card" id="form-card">
-            <div class="card-border-glow"></div>
-            <div class="card-glow"></div>
-
-            <!-- Form Progress Bar -->
-            <div class="form-progress-wrap">
-                <div class="form-progress-bar" id="form-progress-bar"></div>
-                <span class="form-progress-label" id="form-progress-label">0 / 6 fields</span>
-            </div>
-
-            <div class="card-header">
-                <h2 class="card-title">Candidate Profile</h2>
-                <span class="card-subtitle">Fill all 6 fields for an accurate AI prediction</span>
-            </div>
-
-            <form id="prediction-form" autocomplete="off">
-
-                <!-- Row 1 -->
-                <div class="field-grid">
-                    <div class="field-group" data-field="experience">
-                        <label for="experience">
-                            <span class="field-icon">🕐</span>
-                            Experience (Years)
-                        </label>
-                        <div class="input-wrapper">
-                            <input type="number" id="experience" placeholder="e.g. 5" min="0" max="40" required>
-                            <div class="input-bar"></div>
-                        </div>
-                    </div>
-                    <div class="field-group" data-field="salary">
-                        <label for="salary">
-                            <span class="field-icon">💰</span>
-                            Salary Expectation ($)
-                        </label>
-                        <div class="input-wrapper">
-                            <input type="number" id="salary" placeholder="e.g. 85000" min="0" required>
-                            <div class="input-bar"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Row 2 -->
-                <div class="field-grid">
-                    <div class="field-group" data-field="projects">
-                        <label for="projects">
-                            <span class="field-icon">🗂️</span>
-                            Projects Count
-                        </label>
-                        <div class="input-wrapper">
-                            <input type="number" id="projects" placeholder="e.g. 12" min="0" required>
-                            <div class="input-bar"></div>
-                        </div>
-                    </div>
-                    <div class="field-group" data-field="ai_score">
-                        <label for="ai_score">
-                            <span class="field-icon">🧠</span>
-                            AI Score (0–100)
-                        </label>
-                        <div class="input-wrapper">
-                            <input type="number" id="ai_score" placeholder="e.g. 78" min="0" max="100" required>
-                            <div class="input-bar"></div>
-                        </div>
-                        <div class="score-bar-wrap" id="score-bar-wrap">
-                            <div class="score-bar-fill" id="score-bar-fill"></div>
-                            <span class="score-bar-label" id="score-bar-label"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Row 3 -->
-                <div class="field-grid">
-                    <div class="field-group" data-field="education">
-                        <label for="education">
-                            <span class="field-icon">🎓</span>
-                            Education
-                        </label>
-                        <div class="select-wrapper">
-                            <select id="education" required>
-                                <option value="" disabled selected>Select degree</option>
-                                <option value="B.Sc">B.Sc</option>
-                                <option value="B.Tech">B.Tech</option>
-                                <option value="MBA">MBA</option>
-                                <option value="M.Tech">M.Tech</option>
-                                <option value="PhD">PhD</option>
-                            </select>
-                            <span class="select-arrow">▾</span>
-                        </div>
-                    </div>
-                    <div class="field-group" data-field="job_role">
-                        <label for="job_role">
-                            <span class="field-icon">💼</span>
-                            Job Role
-                        </label>
-                        <div class="select-wrapper">
-                            <select id="job_role" required>
-                                <option value="" disabled selected>Select role</option>
-                                <option value="AI Researcher">AI Researcher</option>
-                                <option value="Data Scientist">Data Scientist</option>
-                                <option value="Cybersecurity Analyst">Cybersecurity Analyst</option>
-                                <option value="Software Engineer">Software Engineer</option>
-                            </select>
-                            <span class="select-arrow">▾</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Submit Button -->
-                <button type="submit" id="submit-btn" class="submit-btn">
-                    <span class="btn-text">Analyze Candidate</span>
-                    <span class="btn-icon">→</span>
-                    <div class="btn-shimmer"></div>
-                    <div class="btn-loader hidden">
-                        <div class="ai-scan-wrap">
-                            <div class="ai-scan-ring r1"></div>
-                            <div class="ai-scan-ring r2"></div>
-                            <div class="ai-scan-ring r3"></div>
-                            <span class="ai-scan-label">Analyzing…</span>
-                        </div>
-                    </div>
-                </button>
-
-            </form>
-        </div>
-
-        <!-- ── Result Panel ── -->
-        <div id="result-panel" class="result-panel hidden">
-            <div class="result-inner">
-                <div class="result-icon-wrap" id="result-icon-wrap">
-                    <div class="result-icon-ring"></div>
-                    <span class="result-icon" id="result-icon">✓</span>
-                </div>
-                <div class="result-content">
-                    <p class="result-label">Prediction Outcome</p>
-                    <h2 class="result-verdict" id="prediction-text"></h2>
-                    <p class="result-message" id="result-message"></p>
-                </div>
-                <div class="result-metrics" id="result-metrics">
-                    <div class="metric-card" id="metric-confidence">
-                        <div class="metric-arc-wrap">
-                            <svg class="metric-arc" viewBox="0 0 60 60">
-                                <circle cx="30" cy="30" r="24" stroke="rgba(255,255,255,0.06)" stroke-width="4" fill="none"/>
-                                <circle class="arc-fill" cx="30" cy="30" r="24" stroke="url(#arcGrad)" stroke-width="4" fill="none"
-                                        stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"
-                                        transform="rotate(-90 30 30)"/>
-                                <defs>
-                                    <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
-                                        <stop offset="0%" stop-color="#a855f7"/>
-                                        <stop offset="100%" stop-color="#3b82f6"/>
-                                    </linearGradient>
-                                </defs>
-                            </svg>
-                            <span class="metric-val">—</span>
-                        </div>
-                        <span class="metric-name">Confidence</span>
-                    </div>
-                    <div class="metric-card" id="metric-rank">
-                        <span class="metric-val">—</span>
-                        <span class="metric-name">AI Rank</span>
-                    </div>
-                    <div class="metric-card" id="metric-fit">
-                        <span class="metric-val">—</span>
-                        <span class="metric-name">Role Fit</span>
-                    </div>
-                </div>
-
-                <!-- Breakdown Bar Chart -->
-                <div class="breakdown-section" id="breakdown-section">
-                    <p class="breakdown-title">Parameter Breakdown</p>
-                    <div class="breakdown-bars" id="breakdown-bars"></div>
-                </div>
-
-                <button class="rerun-btn" id="rerun-btn">
-                    <span>← Analyze Another</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- ── History Panel ── -->
-        <div class="history-panel" id="history-panel">
-            <div class="history-header">
-                <span class="history-title">
-                    <span>🕘</span> Recent Predictions
-                </span>
-                <button class="history-clear" id="history-clear">Clear</button>
-            </div>
-            <div class="history-list" id="history-list">
-                <p class="history-empty">No predictions yet. Submit a candidate above.</p>
-            </div>
-        </div>
-
-        <!-- Footer -->
-        <footer class="site-footer">
-            <span>© 2026 HireAI Intelligence Platform</span>
-            <span class="footer-dot">·</span>
-            <span>Built with Flask + ML</span>
-            <span class="footer-dot">·</span>
-            <span>v2.0</span>
-        </footer>
-
+    <!-- Light 2D Ambient Background -->
+    <div class="bg-canvas-2d" aria-hidden="true">
+        <div class="bg-blob bg-blob-lavender"></div>
+        <div class="bg-blob bg-blob-blue"></div>
+        <div class="bg-blob bg-blob-pink"></div>
+        <div class="bg-blob bg-blob-cyan"></div>
+        <div class="bg-dot-pattern"></div>
     </div>
 
+    <!-- Toast Notifications -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <!-- App Shell -->
+    <div class="app-shell">
+
+        <!-- ═══════════ SIDEBAR ═══════════ -->
+        <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+            <div class="sidebar-brand">
+                <a href="#dashboard" class="brand-link" data-nav="dashboard">
+                    <div class="brand-logo" aria-hidden="true">
+                        <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="36" height="36" rx="11" fill="url(#brandGrad)"/>
+                            <path d="M11 18.5C11 14.3579 14.3579 11 18.5 11H25V17.5C25 21.6421 21.6421 25 17.5 25H11V18.5Z" fill="white" fill-opacity="0.22"/>
+                            <path d="M13.5 22.5L18 13.5L22.5 22.5M15.2 19.5H20.8" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="24.5" cy="11.5" r="2.2" fill="#A9DEC8"/>
+                            <defs>
+                                <linearGradient id="brandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#8B72E8"/>
+                                    <stop offset="100%" stop-color="#5B8DEF"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <div class="brand-text">
+                        <span class="brand-name">HireAI</span>
+                        <span class="brand-sub">Recruitment OS</span>
+                    </div>
+                </a>
+                <button class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Close menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-group">
+                    <span class="nav-group-label">Core Workspace</span>
+                    <button class="nav-item active" data-nav="dashboard">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/>
+                        </svg>
+                        <span>Dashboard</span>
+                    </button>
+                    <button class="nav-item" data-nav="analysis">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>
+                        </svg>
+                        <span>Candidate Analysis</span>
+                        <span class="nav-pill nav-pill-live">Live</span>
+                    </button>
+                    <button class="nav-item" data-nav="analytics">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 3v18h18"/><path d="M7 16l4-4 4 2 5-6"/>
+                        </svg>
+                        <span>Analytics</span>
+                    </button>
+                </div>
+
+                <div class="nav-group">
+                    <span class="nav-group-label">AI Intelligence Suite</span>
+                    <button class="nav-item" data-nav="resume">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>
+                        </svg>
+                        <span>Resume Intelligence</span>
+                        <span class="nav-pill nav-pill-soon">Soon</span>
+                    </button>
+                    <button class="nav-item" data-nav="matching">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>
+                        </svg>
+                        <span>Job Matching</span>
+                        <span class="nav-pill nav-pill-soon">Soon</span>
+                    </button>
+                    <button class="nav-item" data-nav="explainable">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2a7 7 0 0 0-4 12.7V17a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.3A7 7 0 0 0 12 2z"/><line x1="9" y1="22" x2="15" y2="22"/>
+                        </svg>
+                        <span>Explainable AI</span>
+                        <span class="nav-pill nav-pill-soon">Soon</span>
+                    </button>
+                    <button class="nav-item" data-nav="skillgap">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+                        </svg>
+                        <span>Skill Gap Analysis</span>
+                        <span class="nav-pill nav-pill-soon">Soon</span>
+                    </button>
+                    <button class="nav-item" data-nav="interview">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span>Interview Assistant</span>
+                        <span class="nav-pill nav-pill-soon">Soon</span>
+                    </button>
+                </div>
+
+                <div class="nav-group nav-group-bottom">
+                    <span class="nav-group-label">System</span>
+                    <button class="nav-item" data-nav="settings">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                        </svg>
+                        <span>Settings</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="model-status-card">
+                    <div class="model-status-top">
+                        <span class="status-dot"></span>
+                        <span class="model-status-title">ML Engine Online</span>
+                    </div>
+                    <p class="model-status-meta">Flask API · 6-Feature Classifier</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ═══════════ MAIN AREA ═══════════ -->
+        <div class="main-area">
+
+            <!-- Top Header Bar -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    </button>
+                    <div>
+                        <h1 class="page-heading" id="topbar-title">Dashboard</h1>
+                        <p class="page-subheading" id="topbar-subtitle">Real-time recruitment overview &amp; AI prediction metrics</p>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <div class="api-badge" title="Connected to Flask /predict endpoint">
+                        <span class="status-dot"></span>
+                        <span>ML Model Active</span>
+                    </div>
+                    <button class="btn-primary btn-sm" id="quick-analyze-btn" data-nav="analysis">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>New Prediction</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Container -->
+            <main class="content-wrap">
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 1: DASHBOARD
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section active" id="view-dashboard" data-title="Dashboard" data-subtitle="Real-time recruitment overview &amp; AI prediction metrics">
+
+                    <!-- Hero Welcome Banner -->
+                    <div class="dashboard-banner">
+                        <div class="banner-copy">
+                            <span class="banner-eyebrow">AI Recruitment Intelligence</span>
+                            <h2>Make confident, data-backed hiring decisions</h2>
+                            <p>Evaluate candidates with your trained machine learning model and track live hiring outcomes across roles and qualifications.</p>
+                        </div>
+                        <div class="banner-actions">
+                            <button class="btn-primary" data-nav="analysis">
+                                <span>Evaluate Candidate</span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                            </button>
+                            <button class="btn-secondary" data-nav="analytics">View Analytics</button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards Grid (Subtle Pastel Backgrounds) -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card kpi-blue">
+                            <div class="kpi-header">
+                                <span class="kpi-label">Total Candidates</span>
+                                <div class="kpi-icon-box">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                </div>
+                            </div>
+                            <div class="kpi-value" id="kpi-total">0</div>
+                            <div class="kpi-foot" id="kpi-total-sub">Evaluated in workspace</div>
+                        </div>
+
+                        <div class="kpi-card kpi-mint">
+                            <div class="kpi-header">
+                                <span class="kpi-label">Hire Predictions</span>
+                                <div class="kpi-icon-box">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                </div>
+                            </div>
+                            <div class="kpi-value" id="kpi-hired">0</div>
+                            <div class="kpi-foot" id="kpi-hired-sub">0% approval rate</div>
+                        </div>
+
+                        <div class="kpi-card kpi-pink">
+                            <div class="kpi-header">
+                                <span class="kpi-label">Reject Predictions</span>
+                                <div class="kpi-icon-box">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                                </div>
+                            </div>
+                            <div class="kpi-value" id="kpi-rejected">0</div>
+                            <div class="kpi-foot" id="kpi-rejected-sub">0% rejection rate</div>
+                        </div>
+
+                        <div class="kpi-card kpi-lavender">
+                            <div class="kpi-header">
+                                <span class="kpi-label">Average AI Score</span>
+                                <div class="kpi-icon-box">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                </div>
+                            </div>
+                            <div class="kpi-value" id="kpi-avg-score">—</div>
+                            <div class="kpi-foot" id="kpi-avg-sub">Across evaluated profiles</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row -->
+                    <div class="dashboard-charts-grid">
+                        <!-- Hiring Distribution -->
+                        <div class="surface-card chart-card">
+                            <div class="card-top">
+                                <div>
+                                    <h3 class="card-heading">Hiring Distribution</h3>
+                                    <p class="card-caption">Live split of Hired vs Rejected predictions</p>
+                                </div>
+                                <span class="soft-tag tag-mint">Real Data</span>
+                            </div>
+                            <div class="chart-stage chart-stage-doughnut">
+                                <canvas id="hiring-dist-chart"></canvas>
+                                <div class="chart-empty-state" id="dist-empty">
+                                    <div class="empty-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+                                    </div>
+                                    <p>No predictions recorded yet</p>
+                                    <button class="btn-link" data-nav="analysis">Run your first evaluation →</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Candidate Analytics -->
+                        <div class="surface-card chart-card chart-card-wide">
+                            <div class="card-top">
+                                <div>
+                                    <h3 class="card-heading">Candidate Analytics</h3>
+                                    <p class="card-caption">Average AI score and candidate volume by job role</p>
+                                </div>
+                                <span class="soft-tag tag-violet">By Role</span>
+                            </div>
+                            <div class="chart-stage">
+                                <canvas id="candidate-analytics-chart"></canvas>
+                                <div class="chart-empty-state" id="analytics-empty">
+                                    <div class="empty-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>
+                                    </div>
+                                    <p>Submit candidates to unlock role-level analytics</p>
+                                    <button class="btn-link" data-nav="analysis">Go to Candidate Analysis →</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="surface-card activity-card">
+                        <div class="card-top">
+                            <div>
+                                <h3 class="card-heading">Recent Activity</h3>
+                                <p class="card-caption">Latest candidate evaluations from the ML model</p>
+                            </div>
+                            <div class="card-top-actions">
+                                <button class="btn-ghost-sm" id="dashboard-clear-btn">Clear History</button>
+                                <button class="btn-soft-sm" data-nav="analysis">+ Evaluate</button>
+                            </div>
+                        </div>
+                        <div class="activity-list" id="dashboard-activity-list">
+                            <div class="empty-row">
+                                <p>No candidate evaluations yet. Run a prediction to see live activity here.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 2: CANDIDATE ANALYSIS (PREDICTION FORM)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-analysis" data-title="Candidate Analysis" data-subtitle="Evaluate applicant profiles with the live ML hiring predictor">
+
+                    <div class="analysis-layout">
+                        <!-- Left Column: Form & Result -->
+                        <div class="analysis-primary">
+
+                            <!-- Prediction Form Card -->
+                            <div class="surface-card form-card" id="form-card">
+                                <div class="form-card-header">
+                                    <div>
+                                        <span class="soft-tag tag-lavender">ML Predictor · 6 Features</span>
+                                        <h2 class="form-title">Candidate Evaluation Form</h2>
+                                        <p class="form-desc">Enter candidate credentials and metrics below to generate an instant hiring prediction.</p>
+                                    </div>
+                                    <div class="progress-badge">
+                                        <span id="form-progress-label">0 / 6 fields</span>
+                                    </div>
+                                </div>
+
+                                <!-- Form Progress Track -->
+                                <div class="progress-track">
+                                    <div class="progress-fill" id="form-progress-bar"></div>
+                                </div>
+
+                                <form id="prediction-form" autocomplete="off">
+
+                                    <!-- Section 1: Experience & Compensation -->
+                                    <div class="form-section-box">
+                                        <div class="section-box-title">
+                                            <span class="section-dot dot-violet"></span>
+                                            <span>Experience &amp; Compensation</span>
+                                        </div>
+                                        <div class="field-grid">
+                                            <div class="field-group" data-field="experience">
+                                                <label for="experience">Experience (Years)</label>
+                                                <div class="input-control">
+                                                    <span class="input-prefix">Yrs</span>
+                                                    <input type="number" id="experience" placeholder="e.g. 5" min="0" max="50" step="0.5" required>
+                                                </div>
+                                            </div>
+                                            <div class="field-group" data-field="salary">
+                                                <label for="salary">Salary Expectation ($)</label>
+                                                <div class="input-control">
+                                                    <span class="input-prefix">$</span>
+                                                    <input type="number" id="salary" placeholder="e.g. 85000" min="0" step="500" required>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Section 2: Portfolio & AI Assessment -->
+                                    <div class="form-section-box">
+                                        <div class="section-box-title">
+                                            <span class="section-dot dot-cyan"></span>
+                                            <span>Portfolio &amp; AI Assessment</span>
+                                        </div>
+                                        <div class="field-grid">
+                                            <div class="field-group" data-field="projects">
+                                                <label for="projects">Projects Count</label>
+                                                <div class="input-control">
+                                                    <span class="input-prefix">#</span>
+                                                    <input type="number" id="projects" placeholder="e.g. 12" min="0" max="200" required>
+                                                </div>
+                                            </div>
+                                            <div class="field-group" data-field="ai_score">
+                                                <label for="ai_score">AI Score (0–100)</label>
+                                                <div class="input-control">
+                                                    <span class="input-prefix">AI</span>
+                                                    <input type="number" id="ai_score" placeholder="e.g. 78" min="0" max="100" required>
+                                                </div>
+                                                <div class="score-bar-wrap" id="score-bar-wrap">
+                                                    <div class="score-bar-track">
+                                                        <div class="score-bar-fill" id="score-bar-fill"></div>
+                                                    </div>
+                                                    <span class="score-bar-label" id="score-bar-label">0/100</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Section 3: Qualification & Target Role -->
+                                    <div class="form-section-box">
+                                        <div class="section-box-title">
+                                            <span class="section-dot dot-mint"></span>
+                                            <span>Qualification &amp; Target Role</span>
+                                        </div>
+                                        <div class="field-grid">
+                                            <div class="field-group" data-field="education">
+                                                <label for="education">Education</label>
+                                                <div class="select-control">
+                                                    <select id="education" required>
+                                                        <option value="" disabled selected>Select degree</option>
+                                                        <option value="B.Sc">B.Sc</option>
+                                                        <option value="B.Tech">B.Tech</option>
+                                                        <option value="MBA">MBA</option>
+                                                        <option value="M.Tech">M.Tech</option>
+                                                        <option value="PhD">PhD</option>
+                                                    </select>
+                                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                                </div>
+                                            </div>
+                                            <div class="field-group" data-field="job_role">
+                                                <label for="job_role">Job Role</label>
+                                                <div class="select-control">
+                                                    <select id="job_role" required>
+                                                        <option value="" disabled selected>Select role</option>
+                                                        <option value="AI Researcher">AI Researcher</option>
+                                                        <option value="Data Scientist">Data Scientist</option>
+                                                        <option value="Cybersecurity Analyst">Cybersecurity Analyst</option>
+                                                        <option value="Software Engineer">Software Engineer</option>
+                                                    </select>
+                                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Form Actions -->
+                                    <div class="form-actions">
+                                        <button type="button" class="btn-secondary" id="reset-form-btn">Reset Fields</button>
+                                        <button type="submit" id="submit-btn" class="btn-primary submit-btn">
+                                            <span class="btn-text">Predict Hiring Outcome</span>
+                                            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                                            <span class="btn-loader hidden">
+                                                <span class="spinner"></span>
+                                                <span>Running ML Model…</span>
+                                            </span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- Prediction Result Card -->
+                            <div id="result-panel" class="surface-card result-panel hidden">
+                                <div class="result-banner" id="result-banner">
+                                    <div class="result-icon-badge" id="result-icon-wrap">
+                                        <span id="result-icon">✓</span>
+                                    </div>
+                                    <div class="result-headline">
+                                        <span class="result-eyebrow">ML Model Verdict</span>
+                                        <h2 class="result-verdict" id="prediction-text">—</h2>
+                                        <p class="result-message" id="result-message"></p>
+                                    </div>
+                                </div>
+
+                                <!-- Submitted Profile Summary Pills -->
+                                <div class="result-summary-grid" id="result-summary-grid"></div>
+
+                                <!-- Parameter Breakdown -->
+                                <div class="breakdown-box">
+                                    <h3 class="breakdown-title">Profile Factor Breakdown</h3>
+                                    <div class="breakdown-bars" id="breakdown-bars"></div>
+                                </div>
+
+                                <div class="result-footer-actions">
+                                    <button type="button" class="btn-primary" id="rerun-btn">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                                        <span>Evaluate Another Candidate</span>
+                                    </button>
+                                    <button type="button" class="btn-secondary" data-nav="dashboard">View on Dashboard</button>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Right Column: Live Strength Meter & Session History -->
+                        <div class="analysis-aside">
+
+                            <!-- Live Profile Strength Card -->
+                            <div class="surface-card strength-card" id="strength-meter-wrap">
+                                <div class="card-top">
+                                    <div>
+                                        <h3 class="card-heading">Live Profile Index</h3>
+                                        <p class="card-caption">Pre-submission heuristic preview</p>
+                                    </div>
+                                    <span class="strength-score-pill" id="strength-score">—</span>
+                                </div>
+                                <div class="strength-track">
+                                    <div class="strength-fill" id="strength-fill"></div>
+                                </div>
+                                <div class="strength-scale">
+                                    <span>Developing</span>
+                                    <span>Moderate</span>
+                                    <span>Strong</span>
+                                    <span>Standout</span>
+                                </div>
+                                <div class="strength-badges" id="strength-badges">
+                                    <span class="hint-text">Fill candidate fields to preview profile signals.</span>
+                                </div>
+                            </div>
+
+                            <!-- Recent Predictions Mini Panel -->
+                            <div class="surface-card history-card" id="history-panel">
+                                <div class="card-top">
+                                    <div>
+                                        <h3 class="card-heading">Recent Predictions</h3>
+                                        <p class="card-caption">Saved locally in this browser</p>
+                                    </div>
+                                    <button class="btn-ghost-sm" id="history-clear">Clear</button>
+                                </div>
+                                <div class="history-list" id="history-list">
+                                    <p class="history-empty">No predictions yet. Submit a candidate to start.</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 3: RESUME INTELLIGENCE (COMING SOON)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-resume" data-title="Resume Intelligence" data-subtitle="Automated CV parsing, skill extraction &amp; candidate structuring">
+                    <div class="coming-soon-hero cs-lavender">
+                        <div class="cs-badge">Coming Soon</div>
+                        <h2>AI Resume Reader</h2>
+                        <p>Upload PDF or DOCX resumes to automatically extract experience, education, project counts, and normalized skills directly into the hiring model.</p>
+                    </div>
+
+                    <div class="cs-grid-2">
+                        <div class="surface-card cs-card">
+                            <div class="cs-dropzone">
+                                <div class="cs-drop-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                </div>
+                                <h3>Drop Candidate Resume</h3>
+                                <p>PDF, DOCX, or TXT up to 10 MB</p>
+                                <button class="btn-secondary" disabled>Upload Disabled · Coming Soon</button>
+                            </div>
+                        </div>
+                        <div class="surface-card cs-card">
+                            <h3 class="card-heading">Planned Extraction Pipeline</h3>
+                            <p class="card-caption">What this module will automate once enabled</p>
+                            <ul class="cs-feature-list">
+                                <li><span class="check-dot dot-violet"></span>Structured work history &amp; years of experience calculation</li>
+                                <li><span class="check-dot dot-cyan"></span>Degree &amp; institution normalization (B.Sc, B.Tech, M.Tech, MBA, PhD)</li>
+                                <li><span class="check-dot dot-mint"></span>Project portfolio counting &amp; impact scoring</li>
+                                <li><span class="check-dot dot-pink"></span>One-click autofill into Candidate Analysis</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 4: JOB MATCHING (COMING SOON)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-matching" data-title="Job Matching" data-subtitle="Semantic alignment between candidate profiles and job descriptions">
+                    <div class="coming-soon-hero cs-blue">
+                        <div class="cs-badge">Coming Soon</div>
+                        <h2>Job Description Matching</h2>
+                        <p>Compare candidate profiles against open job descriptions using semantic embeddings to calculate role fit and highlight missing requirements.</p>
+                    </div>
+
+                    <div class="cs-grid-3">
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-blue">Step 1</span>
+                            <h3>Ingest Job Description</h3>
+                            <p>Paste a role spec or import from your ATS to extract mandatory and preferred competencies.</p>
+                        </div>
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-violet">Step 2</span>
+                            <h3>Semantic Fit Scoring</h3>
+                            <p>Compute weighted compatibility across domain skills, seniority, and project complexity.</p>
+                        </div>
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-mint">Step 3</span>
+                            <h3>Ranked Shortlist</h3>
+                            <p>Surface top-matching applicants with clear alignment badges for hiring managers.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 5: EXPLAINABLE AI (COMING SOON)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-explainable" data-title="Explainable AI" data-subtitle="Transparent feature attribution and fairness auditing">
+                    <div class="coming-soon-hero cs-cyan">
+                        <div class="cs-badge">Coming Soon</div>
+                        <h2>Explainable AI Insights</h2>
+                        <p>Understand exactly why the model predicted Hired or Rejected with per-candidate SHAP feature contributions and counterfactual guidance.</p>
+                    </div>
+
+                    <div class="cs-grid-2">
+                        <div class="surface-card cs-card">
+                            <h3 class="card-heading">Model Feature Attribution</h3>
+                            <p class="card-caption">Planned visual breakdown for every prediction</p>
+                            <div class="cs-preview-bars">
+                                <div class="cs-bar-item"><span>AI Score</span><div class="cs-bar-track"><div class="cs-bar-fill fill-violet" style="width: 82%"></div></div></div>
+                                <div class="cs-bar-item"><span>Experience</span><div class="cs-bar-track"><div class="cs-bar-fill fill-cyan" style="width: 68%"></div></div></div>
+                                <div class="cs-bar-item"><span>Projects Count</span><div class="cs-bar-track"><div class="cs-bar-fill fill-mint" style="width: 58%"></div></div></div>
+                                <div class="cs-bar-item"><span>Education &amp; Role</span><div class="cs-bar-track"><div class="cs-bar-fill fill-pink" style="width: 46%"></div></div></div>
+                            </div>
+                        </div>
+                        <div class="surface-card cs-card">
+                            <h3 class="card-heading">Governance &amp; Trust</h3>
+                            <p class="card-caption">Built for transparent recruitment workflows</p>
+                            <ul class="cs-feature-list">
+                                <li><span class="check-dot dot-cyan"></span>Local SHAP explanations per candidate evaluation</li>
+                                <li><span class="check-dot dot-violet"></span>Global feature importance across your hiring model</li>
+                                <li><span class="check-dot dot-mint"></span>Decision boundary &amp; "what-if" sensitivity explorer</li>
+                                <li><span class="check-dot dot-pink"></span>Exportable audit summaries for compliance reviews</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 6: SKILL GAP ANALYSIS (COMING SOON)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-skillgap" data-title="Skill Gap Analysis" data-subtitle="Identify competency gaps and upskilling recommendations">
+                    <div class="coming-soon-hero cs-mint">
+                        <div class="cs-badge">Coming Soon</div>
+                        <h2>Skill Gap Analysis</h2>
+                        <p>Map candidate strengths against role benchmarks to identify missing technical skills, estimate ramp-up time, and recommend onboarding plans.</p>
+                    </div>
+
+                    <div class="cs-grid-3">
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-mint">Benchmarks</span>
+                            <h3>Role Competency Matrix</h3>
+                            <p>Compare candidates against target standards for AI Researcher, Data Scientist, Software Engineer, and Cybersecurity Analyst.</p>
+                        </div>
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-pink">Diagnostics</span>
+                            <h3>Gap Severity Tagging</h3>
+                            <p>Separate critical must-have skill gaps from coachable nice-to-have proficiencies.</p>
+                        </div>
+                        <div class="surface-card cs-mini-card">
+                            <span class="soft-tag tag-lavender">Growth</span>
+                            <h3>90-Day Upskilling Path</h3>
+                            <p>Generate tailored onboarding milestones for high-potential hires with minor gaps.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 7: INTERVIEW ASSISTANT (COMING SOON)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-interview" data-title="Interview Assistant" data-subtitle="AI-tailored interview guides and structured scorecards">
+                    <div class="coming-soon-hero cs-pink">
+                        <div class="cs-badge">Coming Soon</div>
+                        <h2>AI Interview Assistant</h2>
+                        <p>Generate role-specific technical questions, behavioral prompts, and structured evaluation rubrics tailored to each candidate's profile.</p>
+                    </div>
+
+                    <div class="cs-grid-2">
+                        <div class="surface-card cs-card">
+                            <h3 class="card-heading">Structured Question Packs</h3>
+                            <p class="card-caption">Automatically tailored by role &amp; seniority</p>
+                            <ul class="cs-feature-list">
+                                <li><span class="check-dot dot-pink"></span>Deep-dive questions probing candidate project count &amp; ownership</li>
+                                <li><span class="check-dot dot-violet"></span>Role-calibrated system design &amp; case study prompts</li>
+                                <li><span class="check-dot dot-cyan"></span>Standardized 1–5 interviewer scorecard rubrics</li>
+                            </ul>
+                        </div>
+                        <div class="surface-card cs-card">
+                            <h3 class="card-heading">Hiring Panel Sync</h3>
+                            <p class="card-caption">Keep every interviewer aligned</p>
+                            <ul class="cs-feature-list">
+                                <li><span class="check-dot dot-mint"></span>Automated post-interview summary notes</li>
+                                <li><span class="check-dot dot-violet"></span>Bias-checked rubric alignment across panelists</li>
+                                <li><span class="check-dot dot-cyan"></span>One-click export to recruiting workspaces</li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 8: ANALYTICS (REAL DATA)
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-analytics" data-title="Analytics" data-subtitle="Deep-dive metrics from your real candidate evaluations">
+
+                    <div class="analytics-toolbar">
+                        <div>
+                            <h2 class="section-heading">Evaluation Insights</h2>
+                            <p class="section-desc">All charts below reflect real predictions submitted through the ML API.</p>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button class="btn-secondary btn-sm" id="export-csv-btn">Export CSV</button>
+                            <button class="btn-primary btn-sm" data-nav="analysis">+ Add Evaluation</button>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-charts-grid">
+                        <div class="surface-card chart-card">
+                            <div class="card-top">
+                                <div>
+                                    <h3 class="card-heading">Outcomes by Education</h3>
+                                    <p class="card-caption">Hired vs Rejected across degrees</p>
+                                </div>
+                                <span class="soft-tag tag-blue">Degrees</span>
+                            </div>
+                            <div class="chart-stage">
+                                <canvas id="education-chart"></canvas>
+                                <div class="chart-empty-state" id="edu-empty">
+                                    <p>Run evaluations to see education trends</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="surface-card chart-card chart-card-wide">
+                            <div class="card-top">
+                                <div>
+                                    <h3 class="card-heading">AI Score Trend</h3>
+                                    <p class="card-caption">Chronological AI scores of evaluated candidates</p>
+                                </div>
+                                <span class="soft-tag tag-pink">Timeline</span>
+                            </div>
+                            <div class="chart-stage">
+                                <canvas id="score-trend-chart"></canvas>
+                                <div class="chart-empty-state" id="trend-empty">
+                                    <p>Run evaluations to plot AI score history</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="surface-card">
+                        <div class="card-top">
+                            <div>
+                                <h3 class="card-heading">Evaluated Candidates Ledger</h3>
+                                <p class="card-caption">Complete record of predictions from this workspace</p>
+                            </div>
+                            <span class="soft-tag tag-lavender" id="ledger-count">0 records</span>
+                        </div>
+                        <div class="table-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Job Role</th>
+                                        <th>Education</th>
+                                        <th>Experience</th>
+                                        <th>Projects</th>
+                                        <th>Salary Ask</th>
+                                        <th>AI Score</th>
+                                        <th>Verdict</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="analytics-table-body">
+                                    <tr>
+                                        <td colspan="8" class="table-empty">No evaluations recorded yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- ═══════════════════════════════════════════════
+                     VIEW 9: SETTINGS
+                ═══════════════════════════════════════════════ -->
+                <section class="view-section" id="view-settings" data-title="Settings" data-subtitle="Workspace preferences, model configuration &amp; local data">
+                    <div class="cs-grid-2">
+                        <div class="surface-card settings-card">
+                            <h3 class="card-heading">ML Backend Configuration</h3>
+                            <p class="card-caption">Connected Flask inference service</p>
+                            <div class="settings-list">
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Prediction Endpoint</div>
+                                        <div class="setting-desc">Active REST endpoint for candidate scoring</div>
+                                    </div>
+                                    <code class="code-pill">POST /predict</code>
+                                </div>
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Supported Degrees</div>
+                                        <div class="setting-desc">Valid encoder categories</div>
+                                    </div>
+                                    <span class="setting-val">B.Sc · B.Tech · MBA · M.Tech · PhD</span>
+                                </div>
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Supported Job Roles</div>
+                                        <div class="setting-desc">Active role classifications</div>
+                                    </div>
+                                    <span class="setting-val">4 Roles</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="surface-card settings-card">
+                            <h3 class="card-heading">Workspace &amp; Data Controls</h3>
+                            <p class="card-caption">Manage local browser storage &amp; alerts</p>
+                            <div class="settings-list">
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Toast Notifications</div>
+                                        <div class="setting-desc">Show live feedback banners on predictions</div>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="setting-toasts" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Export Prediction History</div>
+                                        <div class="setting-desc">Download all recorded evaluations as CSV</div>
+                                    </div>
+                                    <button class="btn-secondary btn-sm" id="settings-export-btn">Export CSV</button>
+                                </div>
+                                <div class="setting-row">
+                                    <div>
+                                        <div class="setting-name">Reset Local History</div>
+                                        <div class="setting-desc">Clear saved predictions from this browser</div>
+                                    </div>
+                                    <button class="btn-danger-sm" id="settings-clear-btn">Clear Data</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

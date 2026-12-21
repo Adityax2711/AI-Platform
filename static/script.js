@@ -1,613 +1,745 @@
-/* ════════════════════════════════════════════════
-   HireAI v2.0 — JavaScript
-   Features: Neural Canvas · 3D Tilt · Typewriter
-             Stat Counters · Custom Cursor · Toasts
-             Confetti · Strength Meter · Progress Bar
-             AI Scanning Loader · Breakdown Chart
-             History Panel · Scroll Reveal
-   ════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════
+   HireAI — Light Pastel AI Recruitment SaaS Controller
+   - Sidebar & SPA Navigation
+   - Real-Data Dashboard & Analytics (Chart.js)
+   - Live Flask /predict Integration (Preserving All Form IDs)
+   - LocalStorage Persistence & CSV Export
+   ════════════════════════════════════════════════════════════ */
 
 'use strict';
 
-/* ══════════════════════════════════════════════════
-   1. CUSTOM CURSOR TRAIL
-══════════════════════════════════════════════════ */
-(function initCursor() {
-    const dot  = document.getElementById('cursor-dot');
-    const ring = document.getElementById('cursor-ring');
-    if (!dot || !ring) return;
+const STORAGE_KEY = 'hireai_predictions_v1';
+const FORM_FIELDS = ['experience', 'salary', 'projects', 'ai_score', 'education', 'job_role'];
 
-    let mouseX = 0, mouseY = 0;
-    let ringX  = 0, ringY  = 0;
+const PALETTE = {
+    violet:   '#8B72E8',
+    lavender: '#B9A7FF',
+    softBlue: '#8EB2FF',
+    skyCyan:  '#83D8E8',
+    softPink: '#F6B8D0',
+    pinkDeep: '#E28AAE',
+    mint:     '#A9DEC8',
+    mintDeep: '#5CC39A',
+    navy:     '#253858',
+    muted:    '#7E8FA8',
+    gridLine: 'rgba(37, 56, 88, 0.07)'
+};
 
-    document.addEventListener('mousemove', e => {
-        mouseX = e.clientX; mouseY = e.clientY;
-        dot.style.left = mouseX + 'px';
-        dot.style.top  = mouseY + 'px';
-    });
+let predictions = loadPredictions();
+let toastsEnabled = true;
 
-    // Smooth ring follow
-    (function animateRing() {
-        ringX += (mouseX - ringX) * 0.12;
-        ringY += (mouseY - ringY) * 0.12;
-        ring.style.left = ringX + 'px';
-        ring.style.top  = ringY + 'px';
-        requestAnimationFrame(animateRing);
-    })();
-
-    // Hover effect on interactive elements
-    document.querySelectorAll('a, button, input, select, .feature-card').forEach(el => {
-        el.addEventListener('mouseenter', () => ring.classList.add('hovering'));
-        el.addEventListener('mouseleave', () => ring.classList.remove('hovering'));
-    });
-})();
-
+// Chart.js instances
+const charts = {
+    dist: null,
+    analytics: null,
+    education: null,
+    trend: null
+};
 
 /* ══════════════════════════════════════════════════
-   2. 3D NEURAL NETWORK CANVAS
+   1. STORAGE HELPERS
 ══════════════════════════════════════════════════ */
-(function initCanvas() {
-    const canvas = document.getElementById('bg-canvas');
-    const ctx    = canvas.getContext('2d');
-    let W, H, nodes;
-    const mouse = { x: -9999, y: -9999 };
-    const NODE_COUNT = 75, MAX_DIST = 155, NODE_RADIUS = 2.2;
-    const COLORS = [[168,85,247],[59,130,246],[6,182,212],[16,185,129]];
-
-    function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-    function rand(a, b) { return a + Math.random() * (b - a); }
-
-    function initNodes() {
-        nodes = Array.from({length: NODE_COUNT}, () => ({
-            x: rand(0,W), y: rand(0,H),
-            vx: rand(-0.38,0.38), vy: rand(-0.38,0.38),
-            r: rand(1,NODE_RADIUS),
-            color: COLORS[Math.floor(Math.random() * COLORS.length)],
-            baseAlpha: rand(0.4,0.9),
-            phase: Math.random() * Math.PI * 2,
-        }));
+function loadPredictions() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
     }
+}
 
-    function drawFrame(t) {
-        ctx.clearRect(0,0,W,H);
-        nodes.forEach(n => {
-            n.x += n.vx; n.y += n.vy;
-            if (n.x < 0 || n.x > W) n.vx *= -1;
-            if (n.y < 0 || n.y > H) n.vy *= -1;
-            const dx = n.x - mouse.x, dy = n.y - mouse.y;
-            const d = Math.hypot(dx, dy);
-            if (d < 120) {
-                n.vx += dx / d * 0.07; n.vy += dy / d * 0.07;
-                const spd = Math.hypot(n.vx, n.vy);
-                if (spd > 1.6) { n.vx /= spd; n.vy /= spd; }
-            }
-        });
-
-        for (let i = 0; i < nodes.length; i++) {
-            for (let j = i+1; j < nodes.length; j++) {
-                const a = nodes[i], b = nodes[j];
-                const d = Math.hypot(a.x-b.x, a.y-b.y);
-                if (d < MAX_DIST) {
-                    const alpha = (1 - d/MAX_DIST) * 0.2;
-                    const [r,g,bl] = a.color;
-                    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
-                    ctx.strokeStyle = `rgba(${r},${g},${bl},${alpha})`;
-                    ctx.lineWidth = 0.8; ctx.stroke();
-                }
-            }
-        }
-
-        nodes.forEach(n => {
-            const pulse = Math.sin(t * 0.001 + n.phase) * 0.3 + 0.7;
-            const [r,g,b] = n.color;
-            const alpha = n.baseAlpha * pulse;
-            const grd = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*6);
-            grd.addColorStop(0, `rgba(${r},${g},${b},${alpha*0.5})`);
-            grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
-            ctx.beginPath(); ctx.arc(n.x,n.y,n.r*6,0,Math.PI*2);
-            ctx.fillStyle = grd; ctx.fill();
-            ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
-            ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`; ctx.fill();
-        });
-        requestAnimationFrame(drawFrame);
+function savePredictions() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(predictions));
+    } catch {
+        // Ignore storage quota errors
     }
+}
 
-    document.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-    window.addEventListener('resize', () => { resize(); initNodes(); });
-    resize(); initNodes(); requestAnimationFrame(drawFrame);
-})();
-
-
-/* ══════════════════════════════════════════════════
-   3. TYPEWRITER EFFECT
-══════════════════════════════════════════════════ */
-(function initTypewriter() {
-    const el = document.getElementById('typewriter-text');
-    if (!el) return;
-    const text = 'Hiring Prediction';
-    let i = 0;
-    function type() {
-        if (i < text.length) {
-            el.textContent += text[i++];
-            setTimeout(type, 80 + Math.random() * 40);
-        }
-    }
-    setTimeout(type, 800);
-})();
-
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
 
 /* ══════════════════════════════════════════════════
-   4. ANIMATED STAT COUNTERS
+   2. TOAST NOTIFICATIONS
 ══════════════════════════════════════════════════ */
-(function initCounters() {
-    const statEls = document.querySelectorAll('.stat-num[data-target]');
-    if (!statEls.length) return;
-
-    function animateCounter(el) {
-        const target   = parseFloat(el.dataset.target);
-        const suffix   = el.dataset.suffix || '';
-        const prefix   = el.dataset.prefix || '';
-        const decimal  = parseInt(el.dataset.decimal) || 0;
-        const duration = 1800;
-        const start    = performance.now();
-
-        function step(now) {
-            const p = Math.min((now - start) / duration, 1);
-            const ease = 1 - Math.pow(1 - p, 3); // cubic ease-out
-            const val = target * ease;
-            el.textContent = prefix + val.toFixed(decimal) + suffix;
-            if (p < 1) requestAnimationFrame(step);
-        }
-        requestAnimationFrame(step);
-    }
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                animateCounter(e.target);
-                observer.unobserve(e.target);
-            }
-        });
-    }, { threshold: 0.5 });
-
-    statEls.forEach(el => observer.observe(el));
-})();
-
-
-/* ══════════════════════════════════════════════════
-   5. SCROLL REVEAL — Feature Cards
-══════════════════════════════════════════════════ */
-(function initScrollReveal() {
-    const cards = document.querySelectorAll('.feature-card');
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(e => {
-            if (e.isIntersecting) {
-                const delay = parseInt(e.target.dataset.delay) || 0;
-                setTimeout(() => {
-                    e.target.style.transition = `opacity 0.6s ease ${delay}ms, transform 0.6s cubic-bezier(0.22,0.68,0,1.2) ${delay}ms`;
-                    e.target.classList.add('visible');
-                }, 50);
-                observer.unobserve(e.target);
-            }
-        });
-    }, { threshold: 0.15 });
-    cards.forEach(c => observer.observe(c));
-})();
-
-
-/* ══════════════════════════════════════════════════
-   6. 3D CARD TILT EFFECT
-══════════════════════════════════════════════════ */
-(function initTilt() {
-    const card = document.getElementById('form-card');
-    if (!card) return;
-    card.addEventListener('mousemove', e => {
-        const rect = card.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top  + rect.height / 2;
-        const rotX = -((e.clientY - cy) / (rect.height / 2)) * 4;
-        const rotY =  ((e.clientX - cx) / (rect.width  / 2)) * 4;
-        card.style.transform = `perspective(1200px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(1.008)`;
-    });
-    card.addEventListener('mouseleave', () => {
-        card.style.transform = 'perspective(1200px) rotateX(0) rotateY(0) scale(1)';
-        card.style.transition = 'transform 0.6s cubic-bezier(0.22,0.68,0,1.1)';
-    });
-    card.addEventListener('mouseenter', () => { card.style.transition = 'transform 0.12s ease'; });
-})();
-
-
-/* ══════════════════════════════════════════════════
-   7. TOAST NOTIFICATION SYSTEM
-══════════════════════════════════════════════════ */
-const ICONS = { success: '✅', error: '❌', info: 'ℹ️' };
-
-function showToast(message, type = 'info', duration = 3500) {
+function showToast(message, type = 'info', duration = 3400) {
+    if (!toastsEnabled) return;
     const container = document.getElementById('toast-container');
+    if (!container) return;
+
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
-    toast.innerHTML = `<span class="toast-icon">${ICONS[type]}</span><span>${message}</span>`;
+    toast.textContent = message;
     container.appendChild(toast);
+
     setTimeout(() => {
         toast.classList.add('toast-out');
-        setTimeout(() => toast.remove(), 350);
+        setTimeout(() => toast.remove(), 260);
     }, duration);
 }
 
+/* ══════════════════════════════════════════════════
+   3. NAVIGATION & RESPONSIVE SIDEBAR
+══════════════════════════════════════════════════ */
+const sidebar        = document.getElementById('sidebar');
+const sidebarOverlay = document.getElementById('sidebar-overlay');
+const topbarTitle    = document.getElementById('topbar-title');
+const topbarSubtitle = document.getElementById('topbar-subtitle');
+
+function closeMobileSidebar() {
+    sidebar?.classList.remove('open');
+    sidebarOverlay?.classList.remove('active');
+}
+
+function navigateTo(viewName) {
+    const targetSection = document.getElementById(`view-${viewName}`);
+    if (!targetSection) return;
+
+    document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+    targetSection.classList.add('active');
+
+    document.querySelectorAll('.nav-item[data-nav]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === viewName);
+    });
+
+    if (topbarTitle)    topbarTitle.textContent    = targetSection.dataset.title || 'HireAI';
+    if (topbarSubtitle) topbarSubtitle.textContent = targetSection.dataset.subtitle || '';
+
+    closeMobileSidebar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    // Resize charts cleanly when switching into Dashboard or Analytics
+    if (viewName === 'dashboard' || viewName === 'analytics') {
+        requestAnimationFrame(() => updateAllCharts());
+    }
+}
+
+document.querySelectorAll('[data-nav]').forEach(el => {
+    el.addEventListener('click', e => {
+        if (el.tagName === 'A') e.preventDefault();
+        navigateTo(el.dataset.nav);
+    });
+});
+
+document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+    sidebar?.classList.add('open');
+    sidebarOverlay?.classList.add('active');
+});
+
+document.getElementById('sidebar-close-btn')?.addEventListener('click', closeMobileSidebar);
+sidebarOverlay?.addEventListener('click', closeMobileSidebar);
 
 /* ══════════════════════════════════════════════════
-   8. AI SCORE BAR
+   4. REAL-DATA DASHBOARD, CHARTS & LEDGER
 ══════════════════════════════════════════════════ */
-(function initScoreBar() {
+function updateKPIs() {
+    const total    = predictions.length;
+    const hired    = predictions.filter(p => p.verdict === 'Hired').length;
+    const rejected = total - hired;
+    const hireRate = total ? Math.round((hired / total) * 100) : 0;
+    const rejRate  = total ? Math.round((rejected / total) * 100) : 0;
+    const avgScore = total
+        ? (predictions.reduce((sum, p) => sum + Number(p.ai_score || 0), 0) / total).toFixed(1)
+        : '—';
+
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+    };
+
+    setText('kpi-total', total);
+    setText('kpi-total-sub', total === 1 ? '1 candidate evaluated' : `${total} evaluated in workspace`);
+    setText('kpi-hired', hired);
+    setText('kpi-hired-sub', `${hireRate}% approval rate`);
+    setText('kpi-rejected', rejected);
+    setText('kpi-rejected-sub', `${rejRate}% rejection rate`);
+    setText('kpi-avg-score', avgScore === '—' ? '—' : `${avgScore}`);
+    setText('kpi-avg-sub', total ? 'Mean AI score (0–100)' : 'Across evaluated profiles');
+    setText('ledger-count', `${total} ${total === 1 ? 'record' : 'records'}`);
+}
+
+function renderActivityFeeds() {
+    const dashList = document.getElementById('dashboard-activity-list');
+    const miniList = document.getElementById('history-list');
+    const tableBody = document.getElementById('analytics-table-body');
+
+    // Dashboard Recent Activity (latest 6)
+    if (dashList) {
+        if (!predictions.length) {
+            dashList.innerHTML = `<div class="empty-row"><p>No candidate evaluations yet. Run a prediction to see live activity here.</p></div>`;
+        } else {
+            dashList.innerHTML = predictions.slice(0, 6).map(item => {
+                const cls = item.verdict.toLowerCase();
+                const initials = item.job_role.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                return `
+                    <div class="activity-item">
+                        <div class="activity-avatar ${cls}">${escapeHtml(initials)}</div>
+                        <div class="activity-main">
+                            <div class="activity-role">${escapeHtml(item.job_role)}</div>
+                            <div class="activity-meta">${escapeHtml(item.education)} · ${escapeHtml(item.experience)} yrs exp · ${escapeHtml(item.projects)} projects · AI Score ${escapeHtml(item.ai_score)}</div>
+                        </div>
+                        <span class="verdict-pill ${cls}">${escapeHtml(item.verdict)}</span>
+                        <span class="activity-time">${escapeHtml(item.timeLabel)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // Candidate Analysis Side Mini History (latest 5)
+    if (miniList) {
+        if (!predictions.length) {
+            miniList.innerHTML = `<p class="history-empty">No predictions yet. Submit a candidate to start.</p>`;
+        } else {
+            miniList.innerHTML = predictions.slice(0, 5).map(item => {
+                const cls = item.verdict.toLowerCase();
+                return `
+                    <div class="history-item">
+                        <div>
+                            <div class="history-role">${escapeHtml(item.job_role)}</div>
+                            <div class="history-meta">${escapeHtml(item.education)} · ${escapeHtml(item.experience)}y · AI ${escapeHtml(item.ai_score)}</div>
+                        </div>
+                        <span class="verdict-pill ${cls}">${escapeHtml(item.verdict)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+
+    // Analytics Ledger Table
+    if (tableBody) {
+        if (!predictions.length) {
+            tableBody.innerHTML = `<tr><td colspan="8" class="table-empty">No evaluations recorded yet.</td></tr>`;
+        } else {
+            tableBody.innerHTML = predictions.map(item => {
+                const cls = item.verdict.toLowerCase();
+                const salFormatted = `$${Number(item.salary).toLocaleString()}`;
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(item.job_role)}</strong></td>
+                        <td>${escapeHtml(item.education)}</td>
+                        <td>${escapeHtml(item.experience)} yrs</td>
+                        <td>${escapeHtml(item.projects)}</td>
+                        <td>${escapeHtml(salFormatted)}</td>
+                        <td>${escapeHtml(item.ai_score)} / 100</td>
+                        <td><span class="verdict-pill ${cls}">${escapeHtml(item.verdict)}</span></td>
+                        <td>${escapeHtml(item.timeLabel)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+}
+
+function toggleEmptyState(id, isEmpty) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('hidden', !isEmpty);
+}
+
+function initCharts() {
+    if (typeof Chart === 'undefined') return;
+
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = PALETTE.muted;
+
+    // 1. Hiring Distribution (Doughnut)
+    const distCtx = document.getElementById('hiring-dist-chart');
+    if (distCtx) {
+        charts.dist = new Chart(distCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Hired', 'Rejected'],
+                datasets: [{
+                    data: [0, 0],
+                    backgroundColor: [PALETTE.mintDeep, PALETTE.pinkDeep],
+                    borderColor: '#FFFFFF',
+                    borderWidth: 4,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { usePointStyle: true, padding: 18, color: PALETTE.navy, font: { weight: '600', size: 12 } }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Candidate Analytics by Role (Bar)
+    const roleCtx = document.getElementById('candidate-analytics-chart');
+    if (roleCtx) {
+        charts.analytics = new Chart(roleCtx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Avg AI Score',
+                        data: [],
+                        backgroundColor: PALETTE.violet,
+                        borderRadius: 8,
+                        maxBarThickness: 34
+                    },
+                    {
+                        label: 'Hired Count',
+                        data: [],
+                        backgroundColor: PALETTE.skyCyan,
+                        borderRadius: 8,
+                        maxBarThickness: 34
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: PALETTE.gridLine },
+                        border: { display: false }
+                    },
+                    x: {
+                        grid: { display: false },
+                        border: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end',
+                        labels: { usePointStyle: true, color: PALETTE.navy, font: { weight: '600', size: 12 } }
+                    }
+                }
+            }
+        });
+    }
+
+    // 3. Outcomes by Education (Stacked/Grouped Bar)
+    const eduCtx = document.getElementById('education-chart');
+    if (eduCtx) {
+        charts.education = new Chart(eduCtx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Hired',
+                        data: [],
+                        backgroundColor: PALETTE.mintDeep,
+                        borderRadius: 7,
+                        maxBarThickness: 28
+                    },
+                    {
+                        label: 'Rejected',
+                        data: [],
+                        backgroundColor: PALETTE.softPink,
+                        borderRadius: 7,
+                        maxBarThickness: 28
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: PALETTE.gridLine }, border: { display: false } },
+                    x: { grid: { display: false }, border: { display: false } }
+                },
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, color: PALETTE.navy } }
+                }
+            }
+        });
+    }
+
+    // 4. AI Score Trend (Line)
+    const trendCtx = document.getElementById('score-trend-chart');
+    if (trendCtx) {
+        charts.trend = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'AI Score',
+                    data: [],
+                    borderColor: PALETTE.violet,
+                    backgroundColor: 'rgba(139, 114, 232, 0.12)',
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+                    pointBackgroundColor: []
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 0, max: 100, grid: { color: PALETTE.gridLine }, border: { display: false } },
+                    x: { grid: { display: false }, border: { display: false } }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+}
+
+function updateAllCharts() {
+    const hasData = predictions.length > 0;
+    toggleEmptyState('dist-empty', !hasData);
+    toggleEmptyState('analytics-empty', !hasData);
+    toggleEmptyState('edu-empty', !hasData);
+    toggleEmptyState('trend-empty', !hasData);
+
+    // 1. Hiring Distribution
+    if (charts.dist) {
+        const hired    = predictions.filter(p => p.verdict === 'Hired').length;
+        const rejected = predictions.length - hired;
+        charts.dist.data.datasets[0].data = hasData ? [hired, rejected] : [0, 0];
+        charts.dist.update();
+    }
+
+    // 2. Role Analytics
+    if (charts.analytics) {
+        const roles = ['AI Researcher', 'Data Scientist', 'Cybersecurity Analyst', 'Software Engineer'];
+        const activeRoles = roles.filter(r => predictions.some(p => p.job_role === r));
+        const avgScores = activeRoles.map(role => {
+            const items = predictions.filter(p => p.job_role === role);
+            return Math.round(items.reduce((s, p) => s + Number(p.ai_score), 0) / items.length);
+        });
+        const hiredCounts = activeRoles.map(role =>
+            predictions.filter(p => p.job_role === role && p.verdict === 'Hired').length
+        );
+
+        charts.analytics.data.labels = activeRoles.map(r => r.replace(' ', '\n'));
+        charts.analytics.data.datasets[0].data = avgScores;
+        charts.analytics.data.datasets[1].data = hiredCounts;
+        charts.analytics.update();
+    }
+
+    // 3. Education Outcomes
+    if (charts.education) {
+        const degrees = ['B.Sc', 'B.Tech', 'MBA', 'M.Tech', 'PhD'];
+        const activeDegrees = degrees.filter(d => predictions.some(p => p.education === d));
+        charts.education.data.labels = activeDegrees;
+        charts.education.data.datasets[0].data = activeDegrees.map(d =>
+            predictions.filter(p => p.education === d && p.verdict === 'Hired').length
+        );
+        charts.education.data.datasets[1].data = activeDegrees.map(d =>
+            predictions.filter(p => p.education === d && p.verdict === 'Rejected').length
+        );
+        charts.education.update();
+    }
+
+    // 4. Chronological Score Trend (oldest -> newest, up to 15)
+    if (charts.trend) {
+        const chronological = predictions.slice(0, 15).reverse();
+        charts.trend.data.labels = chronological.map((_, idx) => `#${idx + 1}`);
+        charts.trend.data.datasets[0].data = chronological.map(p => Number(p.ai_score));
+        charts.trend.data.datasets[0].pointBackgroundColor = chronological.map(p =>
+            p.verdict === 'Hired' ? PALETTE.mintDeep : PALETTE.pinkDeep
+        );
+        charts.trend.update();
+    }
+}
+
+function syncAllViews() {
+    updateKPIs();
+    renderActivityFeeds();
+    updateAllCharts();
+}
+
+/* ══════════════════════════════════════════════════
+   5. FORM PROGRESS, SCORE BAR & LIVE STRENGTH INDEX
+══════════════════════════════════════════════════ */
+function updateFormProgress() {
+    const filled = FORM_FIELDS.filter(id => {
+        const el = document.getElementById(id);
+        return el && String(el.value).trim() !== '';
+    }).length;
+
+    const pct = (filled / FORM_FIELDS.length) * 100;
+    const bar   = document.getElementById('form-progress-bar');
+    const label = document.getElementById('form-progress-label');
+    if (bar)   bar.style.width = `${pct}%`;
+    if (label) label.textContent = `${filled} / ${FORM_FIELDS.length} fields`;
+}
+
+function updateScoreBar() {
     const aiInput  = document.getElementById('ai_score');
     const barWrap  = document.getElementById('score-bar-wrap');
     const barFill  = document.getElementById('score-bar-fill');
     const barLabel = document.getElementById('score-bar-label');
-    if (!aiInput) return;
+    if (!aiInput || !barWrap) return;
 
-    aiInput.addEventListener('input', () => {
-        const val = Math.min(100, Math.max(0, parseFloat(aiInput.value) || 0));
-        if (!aiInput.value) { barWrap.classList.remove('visible'); return; }
-        barWrap.classList.add('visible');
-        barFill.style.width = val + '%';
-        barLabel.textContent = val + '/100';
-        barFill.style.background = val >= 75 ? 'linear-gradient(90deg,#10b981,#06d6a0)'
-            : val >= 50 ? 'linear-gradient(90deg,#a855f7,#3b82f6)'
-            : 'linear-gradient(90deg,#f59e0b,#f43f5e)';
-    });
-})();
+    if (aiInput.value === '') {
+        barWrap.classList.remove('visible');
+        return;
+    }
 
+    const val = Math.min(100, Math.max(0, parseFloat(aiInput.value) || 0));
+    barWrap.classList.add('visible');
+    barFill.style.width = `${val}%`;
+    barLabel.textContent = `${val}/100`;
+    barFill.style.background = val >= 75
+        ? 'linear-gradient(90deg, #5CC39A, #83D8E8)'
+        : val >= 50
+            ? 'linear-gradient(90deg, #8B72E8, #8EB2FF)'
+            : 'linear-gradient(90deg, #E28AAE, #F6B8D0)';
+}
 
-/* ══════════════════════════════════════════════════
-   9. LIVE FORM PROGRESS BAR
-══════════════════════════════════════════════════ */
-const FORM_FIELDS = ['experience','salary','projects','ai_score','education','job_role'];
+function updateStrengthPreview() {
+    const exp    = parseFloat(document.getElementById('experience')?.value) || 0;
+    const salary = parseFloat(document.getElementById('salary')?.value) || 0;
+    const proj   = parseFloat(document.getElementById('projects')?.value) || 0;
+    const ai     = parseFloat(document.getElementById('ai_score')?.value) || 0;
+    const edu    = document.getElementById('education')?.value || '';
+    const role   = document.getElementById('job_role')?.value || '';
 
-function updateProgress() {
-    const filled = FORM_FIELDS.filter(id => {
-        const el = document.getElementById(id);
-        return el && el.value && el.value !== '';
-    }).length;
-    const pct = (filled / FORM_FIELDS.length) * 100;
+    const eduScore  = { 'B.Sc': 58, 'B.Tech': 68, 'MBA': 72, 'M.Tech': 80, 'PhD': 92 };
+    const roleScore = { 'Software Engineer': 65, 'Data Scientist': 74, 'Cybersecurity Analyst': 70, 'AI Researcher': 80 };
 
-    const inner = document.getElementById('form-progress-bar');
-    const label = document.getElementById('form-progress-label');
-    if (inner) inner.style.width = pct + '%';
-    if (label) label.textContent = `${filled} / ${FORM_FIELDS.length} fields`;
-    return filled;
+    const expVal  = exp > 0 ? Math.min(100, (exp / 10) * 100) : 0;
+    const projVal = proj > 0 ? Math.min(100, (proj / 15) * 100) : 0;
+    const salVal  = salary > 0 ? Math.max(20, Math.min(100, 100 - Math.abs(salary - 85000) / 2200)) : 0;
+    const eduVal  = eduScore[edu] || 0;
+    const roleVal = roleScore[role] || 0;
+    const aiVal   = Math.min(100, Math.max(0, ai));
+
+    const active = [expVal, projVal, salVal, eduVal, roleVal, aiVal].filter(v => v > 0);
+    const scoreEl = document.getElementById('strength-score');
+    const fillEl  = document.getElementById('strength-fill');
+    const badgeEl = document.getElementById('strength-badges');
+
+    if (!active.length) {
+        if (scoreEl) scoreEl.textContent = '—';
+        if (fillEl)  fillEl.style.width = '0%';
+        if (badgeEl) badgeEl.innerHTML = `<span class="hint-text">Fill candidate fields to preview profile signals.</span>`;
+        return;
+    }
+
+    const avg = Math.round(active.reduce((a, b) => a + b, 0) / active.length);
+    if (scoreEl) scoreEl.textContent = `${avg}%`;
+    if (fillEl) {
+        fillEl.style.width = `${avg}%`;
+        fillEl.style.background = avg >= 75
+            ? 'linear-gradient(90deg, #5CC39A, #83D8E8)'
+            : avg >= 50
+                ? 'linear-gradient(90deg, #8B72E8, #8EB2FF)'
+                : 'linear-gradient(90deg, #E28AAE, #F6B8D0)';
+    }
+
+    const badges = [];
+    if (exp >= 5) badges.push({ text: `${exp} yrs experience`, cls: 'badge-good' });
+    else if (exp > 0) badges.push({ text: 'Early career', cls: 'badge-ok' });
+    if (proj >= 8) badges.push({ text: `${proj} projects`, cls: 'badge-good' });
+    if (ai >= 75) badges.push({ text: 'High AI score', cls: 'badge-good' });
+    else if (ai > 0 && ai < 50) badges.push({ text: 'Low AI score', cls: 'badge-weak' });
+    if (edu === 'PhD' || edu === 'M.Tech') badges.push({ text: edu, cls: 'badge-good' });
+    if (salary > 130000) badges.push({ text: 'Premium salary ask', cls: 'badge-ok' });
+
+    if (badgeEl) {
+        badgeEl.innerHTML = badges.length
+            ? badges.map(b => `<span class="strength-badge ${b.cls}">${escapeHtml(b.text)}</span>`).join('')
+            : `<span class="hint-text">Keep completing fields for more profile signals.</span>`;
+    }
 }
 
 FORM_FIELDS.forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { updateProgress(); updateStrength(); });
-});
-
-
-/* ══════════════════════════════════════════════════
-   10. LIVE CANDIDATE STRENGTH METER
-══════════════════════════════════════════════════ */
-function updateStrength() {
-    const exp     = parseFloat(document.getElementById('experience')?.value) || 0;
-    const salary  = parseFloat(document.getElementById('salary')?.value)     || 0;
-    const proj    = parseFloat(document.getElementById('projects')?.value)   || 0;
-    const ai      = parseFloat(document.getElementById('ai_score')?.value)   || 0;
-    const edu     = document.getElementById('education')?.value              || '';
-    const role    = document.getElementById('job_role')?.value              || '';
-
-    const eduScore = { 'B.Sc': 55, 'B.Tech': 65, 'MBA': 70, 'M.Tech': 78, 'PhD': 92 };
-    const roleScore = { 'Software Engineer': 60, 'Data Scientist': 72, 'Cybersecurity Analyst': 68, 'AI Researcher': 80 };
-
-    const expScore  = Math.min(100, (exp / 10) * 100);
-    const projScore = Math.min(100, (proj / 20) * 100);
-    const salScore  = salary > 0 ? Math.min(100, 100 - Math.abs(salary - 80000) / 2000) : 0;
-    const eduVal    = eduScore[edu]   || 0;
-    const roleVal   = roleScore[role] || 0;
-    const aiVal     = ai;
-
-    const count    = [expScore, projScore, salScore, eduVal, roleVal, aiVal].filter(v => v > 0).length;
-    if (count === 0) {
-        document.getElementById('strength-score').textContent = '—';
-        document.getElementById('strength-fill').style.width  = '0%';
-        document.getElementById('strength-badges').innerHTML  = '';
-        return;
-    }
-
-    const total  = (expScore + projScore + salScore + eduVal + roleVal + aiVal) / 6;
-    const pct    = Math.round(total);
-
-    const fillEl  = document.getElementById('strength-fill');
-    const scoreEl = document.getElementById('strength-score');
-    const badgeEl = document.getElementById('strength-badges');
-
-    fillEl.style.width    = pct + '%';
-    fillEl.style.background = pct >= 75 ? 'linear-gradient(90deg,#10b981,#06d6a0)'
-        : pct >= 50 ? 'linear-gradient(90deg,#a855f7,#3b82f6)'
-        : 'linear-gradient(90deg,#f59e0b,#f43f5e)';
-    scoreEl.textContent = pct + '%';
-
-    // Badges
-    const badges = [];
-    if (exp >= 5)   badges.push({text:`${exp}yr exp`, cls:'badge-good'});
-    else if (exp > 0) badges.push({text:'Low exp', cls:'badge-weak'});
-    if (proj >= 10) badges.push({text:`${proj} projects`, cls:'badge-good'});
-    if (ai >= 75)   badges.push({text:'High AI Score', cls:'badge-good'});
-    else if (ai > 0 && ai < 50) badges.push({text:'Low AI Score', cls:'badge-weak'});
-    if (edu === 'PhD' || edu === 'M.Tech') badges.push({text:edu, cls:'badge-good'});
-    if (salary > 120000) badges.push({text:'High salary ask', cls:'badge-ok'});
-
-    badgeEl.innerHTML = badges.map(b =>
-        `<span class="strength-badge ${b.cls}">${b.text}</span>`
-    ).join('');
-}
-
-
-/* ══════════════════════════════════════════════════
-   11. CONFETTI EXPLOSION
-══════════════════════════════════════════════════ */
-function launchConfetti() {
-    const canvas = document.getElementById('confetti-canvas');
-    const ctx    = canvas.getContext('2d');
-    canvas.width  = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const COLORS = ['#a855f7','#3b82f6','#10b981','#f59e0b','#f43f5e','#22d3ee','#ffffff'];
-    const pieces = Array.from({length: 160}, () => ({
-        x: Math.random() * canvas.width,
-        y: -Math.random() * canvas.height * 0.3,
-        w: Math.random() * 10 + 5,
-        h: Math.random() * 6 + 3,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
-        rot: Math.random() * Math.PI * 2,
-        vx: (Math.random() - 0.5) * 4,
-        vy: Math.random() * 3 + 2,
-        vr: (Math.random() - 0.5) * 0.15,
-        alpha: 1,
-    }));
-
-    let frame = 0;
-    function drawConfetti() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        let alive = 0;
-        pieces.forEach(p => {
-            p.x  += p.vx; p.y  += p.vy; p.rot += p.vr;
-            p.vy += 0.08; // gravity
-            if (p.y > canvas.height * 0.8) p.alpha = Math.max(0, p.alpha - 0.02);
-            if (p.alpha <= 0) return;
-            alive++;
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
-            ctx.globalAlpha = p.alpha;
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
-            ctx.restore();
-        });
-        if (alive > 0 && frame < 300) { frame++; requestAnimationFrame(drawConfetti); }
-        else ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-    drawConfetti();
-}
-
-
-/* ══════════════════════════════════════════════════
-   12. PREDICTION HISTORY
-══════════════════════════════════════════════════ */
-let predHistory = [];
-
-function addHistory(data, result) {
-    const item = {
-        role:     data.job_role,
-        verdict:  result,
-        edu:      data.education,
-        exp:      data.experience,
-        aiScore:  data.ai_score,
-        time:     new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+    if (!el) return;
+    const handler = () => {
+        updateFormProgress();
+        if (id === 'ai_score') updateScoreBar();
+        updateStrengthPreview();
     };
-    predHistory.unshift(item);
-    if (predHistory.length > 8) predHistory.pop();
-    renderHistory();
-}
-
-function renderHistory() {
-    const list = document.getElementById('history-list');
-    if (!list) return;
-    if (!predHistory.length) {
-        list.innerHTML = '<p class="history-empty">No predictions yet. Submit a candidate above.</p>';
-        return;
-    }
-    list.innerHTML = predHistory.map(h => `
-        <div class="history-item">
-            <div class="history-verdict-dot ${h.verdict.toLowerCase()}"></div>
-            <div>
-                <div class="history-role">${h.role}</div>
-                <div class="history-meta">${h.edu} · ${h.exp}yr exp · AI ${h.aiScore}</div>
-            </div>
-            <span class="history-badge ${h.verdict.toLowerCase()}">${h.verdict}</span>
-            <span class="history-time">${h.time}</span>
-        </div>
-    `).join('');
-}
-
-document.getElementById('history-clear')?.addEventListener('click', () => {
-    predHistory = [];
-    renderHistory();
-    showToast('History cleared', 'info');
+    el.addEventListener('input', handler);
+    el.addEventListener('change', handler);
 });
 
-
 /* ══════════════════════════════════════════════════
-   13. BREAKDOWN BAR CHART
-══════════════════════════════════════════════════ */
-function renderBreakdown(data, isHired) {
-    const bars = document.getElementById('breakdown-bars');
-    if (!bars) return;
-
-    const eduMap  = {'B.Sc':55,'B.Tech':65,'MBA':70,'M.Tech':78,'PhD':92};
-    const roleMap = {'Software Engineer':60,'Data Scientist':72,'Cybersecurity Analyst':68,'AI Researcher':80};
-
-    const params = [
-        { label: 'AI Score',    val: Math.min(100, parseFloat(data.ai_score)  || 0) },
-        { label: 'Experience',  val: Math.min(100, (parseFloat(data.experience) / 10) * 100) },
-        { label: 'Projects',    val: Math.min(100, (parseFloat(data.projects)  / 20) * 100) },
-        { label: 'Education',   val: eduMap[data.education]  || 0 },
-        { label: 'Role Match',  val: roleMap[data.job_role]  || 0 },
-    ];
-
-    bars.innerHTML = params.map(p => {
-        const grad = p.val >= 70 ? 'linear-gradient(90deg,#10b981,#06d6a0)'
-            : p.val >= 45 ? 'linear-gradient(90deg,#a855f7,#3b82f6)'
-            : 'linear-gradient(90deg,#f59e0b,#f43f5e)';
-        return `
-        <div class="breakdown-bar-row">
-            <span class="breakdown-bar-label">${p.label}</span>
-            <div class="breakdown-bar-track">
-                <div class="breakdown-bar-fill" style="background:${grad};" data-target="${p.val}"></div>
-            </div>
-            <span class="breakdown-bar-val">${Math.round(p.val)}%</span>
-        </div>`;
-    }).join('');
-
-    // Animate fills after DOM insertion
-    setTimeout(() => {
-        bars.querySelectorAll('.breakdown-bar-fill').forEach(el => {
-            el.style.width = el.dataset.target + '%';
-        });
-    }, 50);
-}
-
-
-/* ══════════════════════════════════════════════════
-   14. FORM SUBMISSION & PREDICTION
+   6. FORM SUBMISSION & RESULT PANEL
 ══════════════════════════════════════════════════ */
 const form        = document.getElementById('prediction-form');
 const submitBtn   = document.getElementById('submit-btn');
-const btnText     = submitBtn.querySelector('.btn-text');
-const btnIcon     = submitBtn.querySelector('.btn-icon');
-const btnLoader   = submitBtn.querySelector('.btn-loader');
+const btnText     = submitBtn?.querySelector('.btn-text');
+const btnIcon     = submitBtn?.querySelector('.btn-icon');
+const btnLoader   = submitBtn?.querySelector('.btn-loader');
 const formCard    = document.getElementById('form-card');
 const resultPanel = document.getElementById('result-panel');
 const predText    = document.getElementById('prediction-text');
 const resultMsg   = document.getElementById('result-message');
 const rerunBtn    = document.getElementById('rerun-btn');
-
-const HIRED_MSGS = [
-    "Strong candidate profile detected. This applicant exceeds the benchmark criteria for the selected role.",
-    "Excellent metrics! Our model predicts a high probability of a successful hire.",
-    "Top-tier candidate! Experience, projects, and AI score all align perfectly.",
-];
-const REJECTED_MSGS = [
-    "The profile doesn't fully meet the criteria. Consider strengthening key areas before reapplying.",
-    "Our model identified gaps in the candidate's profile relative to role requirements.",
-    "Profile analysis suggests misalignment with the target role at this stage.",
-];
+const resetBtn    = document.getElementById('reset-form-btn');
 
 function setLoading(on) {
-    btnText.classList.toggle('hidden', on);
-    btnIcon.classList.toggle('hidden', on);
-    btnLoader.classList.toggle('hidden', !on);
+    if (!submitBtn) return;
+    btnText?.classList.toggle('hidden', on);
+    btnIcon?.classList.toggle('hidden', on);
+    btnLoader?.classList.toggle('hidden', !on);
     submitBtn.disabled = on;
 }
 
-function animateArcMeter(pct) {
-    const arc = document.querySelector('.arc-fill');
-    if (!arc) return;
-    const circumference = 2 * Math.PI * 24;
-    const offset = circumference - (pct / 100) * circumference;
-    setTimeout(() => {
-        arc.style.transition = 'stroke-dashoffset 1s cubic-bezier(0.22,0.68,0,1.2)';
-        arc.style.strokeDashoffset = offset;
-    }, 400);
+function renderBreakdown(data) {
+    const container = document.getElementById('breakdown-bars');
+    if (!container) return;
+
+    const eduMap  = { 'B.Sc': 58, 'B.Tech': 68, 'MBA': 72, 'M.Tech': 80, 'PhD': 92 };
+    const roleMap = { 'Software Engineer': 65, 'Data Scientist': 74, 'Cybersecurity Analyst': 70, 'AI Researcher': 80 };
+
+    const items = [
+        { label: 'AI Score',   val: Math.min(100, Math.max(0, Number(data.ai_score) || 0)) },
+        { label: 'Experience', val: Math.min(100, (Number(data.experience) / 10) * 100) },
+        { label: 'Projects',   val: Math.min(100, (Number(data.projects) / 15) * 100) },
+        { label: 'Education',  val: eduMap[data.education] || 0 },
+        { label: 'Role Bench', val: roleMap[data.job_role] || 0 }
+    ];
+
+    container.innerHTML = items.map(item => {
+        const bg = item.val >= 75
+            ? 'linear-gradient(90deg, #5CC39A, #83D8E8)'
+            : item.val >= 50
+                ? 'linear-gradient(90deg, #8B72E8, #8EB2FF)'
+                : 'linear-gradient(90deg, #E28AAE, #F6B8D0)';
+        return `
+            <div class="breakdown-bar-row">
+                <span class="breakdown-bar-label">${item.label}</span>
+                <div class="breakdown-bar-track">
+                    <div class="breakdown-bar-fill" style="background:${bg};" data-target="${Math.round(item.val)}"></div>
+                </div>
+                <span class="breakdown-bar-val">${Math.round(item.val)}%</span>
+            </div>
+        `;
+    }).join('');
+
+    requestAnimationFrame(() => {
+        container.querySelectorAll('.breakdown-bar-fill').forEach(el => {
+            el.style.width = `${el.dataset.target}%`;
+        });
+    });
 }
 
-function showResult(prediction, data) {
-    const isHired = prediction === 'Hired';
-    predText.textContent   = prediction;
-    resultPanel.className  = `result-panel ${isHired ? 'hired' : 'rejected'}`;
-    document.getElementById('result-icon').textContent = isHired ? '✓' : '✕';
-    resultMsg.textContent  = (isHired ? HIRED_MSGS : REJECTED_MSGS)[Math.floor(Math.random() * 3)];
+function showResult(verdict, data) {
+    const isHired = verdict === 'Hired';
+    if (resultPanel) resultPanel.className = `surface-card result-panel ${isHired ? 'hired' : 'rejected'}`;
+    if (predText)    predText.textContent  = verdict;
 
-    // Metrics
-    const conf = isHired ? Math.floor(Math.random()*15 + 82) : Math.floor(Math.random()*20 + 28);
-    const rank = isHired ? `Top ${Math.floor(Math.random()*15+5)}%` : `Bottom ${Math.floor(Math.random()*30+30)}%`;
-    const fit  = isHired ? `${Math.floor(Math.random()*12+85)}%`    : `${Math.floor(Math.random()*18+20)}%`;
+    const iconEl = document.getElementById('result-icon');
+    if (iconEl) iconEl.textContent = isHired ? '✓' : '✕';
 
-    document.querySelector('#metric-confidence .metric-val').textContent = conf + '%';
-    document.querySelector('#metric-rank .metric-val').textContent = rank;
-    document.querySelector('#metric-fit .metric-val').textContent  = fit;
-    animateArcMeter(conf);
-
-    // Breakdown
-    if (data) renderBreakdown(data, isHired);
-
-    // Transition
-    formCard.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-    formCard.style.opacity    = '0';
-    formCard.style.transform  = 'translateY(-20px) scale(0.96)';
-
-    setTimeout(() => {
-        formCard.classList.add('hidden');
-        resultPanel.classList.remove('hidden');
-        void resultPanel.offsetWidth;
-    }, 380);
-
-    // Special effects
-    if (isHired) {
-        setTimeout(launchConfetti, 400);
-        showToast('🎉 Congratulations! Candidate is Hired!', 'success', 4000);
-    } else {
-        showToast('Candidate did not meet the threshold.', 'error', 4000);
+    if (resultMsg) {
+        resultMsg.textContent = isHired
+            ? 'This candidate meets the ML model criteria for a positive hiring recommendation.'
+            : 'This candidate profile fell below the ML model hiring threshold for the selected role.';
     }
+
+    const summaryGrid = document.getElementById('result-summary-grid');
+    if (summaryGrid) {
+        summaryGrid.innerHTML = `
+            <div class="summary-chip">
+                <div class="summary-chip-label">Job Role</div>
+                <div class="summary-chip-val">${escapeHtml(data.job_role)}</div>
+            </div>
+            <div class="summary-chip">
+                <div class="summary-chip-label">Education</div>
+                <div class="summary-chip-val">${escapeHtml(data.education)}</div>
+            </div>
+            <div class="summary-chip">
+                <div class="summary-chip-label">AI Score</div>
+                <div class="summary-chip-val">${escapeHtml(data.ai_score)} / 100</div>
+            </div>
+            <div class="summary-chip">
+                <div class="summary-chip-label">Experience</div>
+                <div class="summary-chip-val">${escapeHtml(data.experience)} Years</div>
+            </div>
+            <div class="summary-chip">
+                <div class="summary-chip-label">Projects</div>
+                <div class="summary-chip-val">${escapeHtml(data.projects)} Completed</div>
+            </div>
+            <div class="summary-chip">
+                <div class="summary-chip-label">Salary Ask</div>
+                <div class="summary-chip-val">$${Number(data.salary).toLocaleString()}</div>
+            </div>
+        `;
+    }
+
+    renderBreakdown(data);
+
+    formCard?.classList.add('hidden');
+    resultPanel?.classList.remove('hidden');
+
+    showToast(
+        isHired ? 'Prediction complete: Candidate Hired' : 'Prediction complete: Candidate Rejected',
+        isHired ? 'success' : 'error'
+    );
 }
 
 function showForm() {
-    resultPanel.classList.add('hidden');
-    formCard.classList.remove('hidden');
-    formCard.style.opacity   = '0';
-    formCard.style.transform = 'translateY(20px) scale(0.96)';
-    setTimeout(() => {
-        formCard.style.transition = 'opacity 0.5s ease, transform 0.5s cubic-bezier(0.22,0.68,0,1.2)';
-        formCard.style.opacity    = '1';
-        formCard.style.transform  = 'translateY(0) scale(1)';
-    }, 20);
-    // Reset arc
-    const arc = document.querySelector('.arc-fill');
-    if (arc) { arc.style.transition = 'none'; arc.style.strokeDashoffset = '150.8'; }
+    resultPanel?.classList.add('hidden');
+    formCard?.classList.remove('hidden');
 }
 
-form.addEventListener('submit', async e => {
+form?.addEventListener('submit', async e => {
     e.preventDefault();
 
-    // Validate all fields
     const unfilled = FORM_FIELDS.filter(id => !document.getElementById(id)?.value);
     if (unfilled.length) {
-        showToast(`Please fill: ${unfilled.join(', ')}`, 'error');
+        showToast(`Please complete: ${unfilled.join(', ')}`, 'error');
         return;
     }
 
     setLoading(true);
-    const data = {
+    const payload = {
         experience: document.getElementById('experience').value,
         salary:     document.getElementById('salary').value,
         projects:   document.getElementById('projects').value,
         ai_score:   document.getElementById('ai_score').value,
         education:  document.getElementById('education').value,
-        job_role:   document.getElementById('job_role').value,
+        job_role:   document.getElementById('job_role').value
     };
 
-    showToast('Sending data to AI model…', 'info', 2000);
-
     try {
-        const res  = await fetch('/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data) });
+        const res = await fetch('/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
         const json = await res.json();
-        if (json.prediction) {
-            addHistory(data, json.prediction);
-            showResult(json.prediction, data);
-        } else if (json.error) {
-            showToast('Server error: ' + json.error, 'error', 5000);
-            setLoading(false);
+
+        if (!res.ok || json.error) {
+            showToast(json.error || 'Prediction request failed.', 'error', 4500);
+            return;
         }
-    } catch (err) {
-        showToast('Connection failed. Is the Flask server running?', 'error', 5000);
+
+        if (json.prediction) {
+            const record = {
+                id: Date.now(),
+                ...payload,
+                verdict: json.prediction,
+                timestamp: new Date().toISOString(),
+                timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            };
+            predictions.unshift(record);
+            savePredictions();
+            syncAllViews();
+            showResult(json.prediction, payload);
+        }
+    } catch {
+        showToast('Could not reach Flask /predict endpoint. Check server status.', 'error', 4500);
     } finally {
         setLoading(false);
     }
@@ -615,89 +747,61 @@ form.addEventListener('submit', async e => {
 
 rerunBtn?.addEventListener('click', () => {
     showForm();
+});
+
+resetBtn?.addEventListener('click', () => {
+    form?.reset();
     document.getElementById('score-bar-wrap')?.classList.remove('visible');
-    updateProgress();
+    updateFormProgress();
+    updateStrengthPreview();
+    showToast('Form fields cleared', 'info', 2000);
 });
 
-
 /* ══════════════════════════════════════════════════
-   15. FIELD STAGGERED ENTRANCE
+   7. HISTORY CLEAR, CSV EXPORT & SETTINGS
 ══════════════════════════════════════════════════ */
-(function animateFields() {
-    document.querySelectorAll('.field-group').forEach((el, i) => {
-        el.style.opacity   = '0';
-        el.style.transform = 'translateY(18px)';
-        el.style.transition = `opacity 0.45s ease ${0.6 + i*0.09}s, transform 0.45s cubic-bezier(0.22,0.68,0,1.2) ${0.6 + i*0.09}s`;
-        setTimeout(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; }, 50);
-    });
-})();
+function clearAllHistory() {
+    predictions = [];
+    savePredictions();
+    syncAllViews();
+    showToast('Evaluation history cleared', 'info');
+}
 
+function exportCSV() {
+    if (!predictions.length) {
+        showToast('No evaluations to export yet', 'info');
+        return;
+    }
+    const headers = ['Job Role', 'Education', 'Experience', 'Projects', 'Salary', 'AI Score', 'Verdict', 'Timestamp'];
+    const rows = predictions.map(p => [
+        p.job_role, p.education, p.experience, p.projects, p.salary, p.ai_score, p.verdict, p.timestamp
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
 
-/* ══════════════════════════════════════════════════
-   16. RIPPLE CLICK EFFECT ON SUBMIT BUTTON
-══════════════════════════════════════════════════ */
-submitBtn.addEventListener('click', function(e) {
-    const ripple = document.createElement('span');
-    const rect   = this.getBoundingClientRect();
-    const size   = Math.max(rect.width, rect.height);
-    ripple.style.cssText = `
-        position:absolute; border-radius:50%;
-        width:${size}px; height:${size}px;
-        left:${e.clientX - rect.left - size/2}px;
-        top:${e.clientY  - rect.top  - size/2}px;
-        background:rgba(255,255,255,0.25);
-        transform:scale(0); pointer-events:none;
-        animation:rippleAnim 0.6s ease-out forwards;
-    `;
-    this.appendChild(ripple);
-    setTimeout(() => ripple.remove(), 700);
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hireai-evaluations-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('CSV exported successfully', 'success');
+}
+
+document.getElementById('history-clear')?.addEventListener('click', clearAllHistory);
+document.getElementById('dashboard-clear-btn')?.addEventListener('click', clearAllHistory);
+document.getElementById('settings-clear-btn')?.addEventListener('click', clearAllHistory);
+document.getElementById('export-csv-btn')?.addEventListener('click', exportCSV);
+document.getElementById('settings-export-btn')?.addEventListener('click', exportCSV);
+
+document.getElementById('setting-toasts')?.addEventListener('change', e => {
+    toastsEnabled = e.target.checked;
 });
 
-// Inject ripple keyframe dynamically
-const rippleStyle = document.createElement('style');
-rippleStyle.textContent = '@keyframes rippleAnim { to { transform:scale(2.5); opacity:0; } }';
-document.head.appendChild(rippleStyle);
-
-
 /* ══════════════════════════════════════════════════
-   17. PROGRESS BAR WRAPPER FIX — wrap inner div
+   8. BOOTSTRAP
 ══════════════════════════════════════════════════ */
-(function fixProgressBar() {
-    const progressBar = document.getElementById('form-progress-bar');
-    if (!progressBar) return;
-    // Replace with a container + inner fill pattern
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'height:4px; background:rgba(255,255,255,0.06); border-radius:99px; overflow:hidden; flex:1;';
-    const fill = document.createElement('div');
-    fill.id = 'form-progress-bar-inner';
-    fill.style.cssText = 'height:100%; width:0%; background:linear-gradient(135deg,#a855f7,#3b82f6); border-radius:99px; transition:width 0.4s cubic-bezier(0.22,0.68,0,1.2);';
-    wrap.appendChild(fill);
-    progressBar.replaceWith(wrap);
-
-    // Override updateProgress to use new element
-    window._progressFill = fill;
-})();
-
-// Override updateProgress to use dynamic element after fix
-const _origUpdate = updateProgress;
-window.updateProgress = function() {
-    const filled = FORM_FIELDS.filter(id => {
-        const el = document.getElementById(id);
-        return el && el.value && el.value !== '';
-    }).length;
-    const pct = (filled / FORM_FIELDS.length) * 100;
-    if (window._progressFill) window._progressFill.style.width = pct + '%';
-    const label = document.getElementById('form-progress-label');
-    if (label) label.textContent = `${filled} / ${FORM_FIELDS.length} fields`;
-    return filled;
-};
-
-// Re-bind inputs after override
-FORM_FIELDS.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { window.updateProgress(); updateStrength(); });
-});
-
-// Initial state
-renderHistory();
-updateProgress();
+initCharts();
+syncAllViews();
+updateFormProgress();
+updateStrengthPreview();
