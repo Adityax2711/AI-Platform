@@ -929,7 +929,257 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 });
 
 /* ══════════════════════════════════════════════════
-   8. BOOTSTRAP
+   8. RESUME INTELLIGENCE (PHASE 1A — PDF EXTRACTION)
+══════════════════════════════════════════════════ */
+(function initResumeIntelligence() {
+    const MAX_RESUME_BYTES = 5 * 1024 * 1024; // 5 MB
+
+    const fileInput       = document.getElementById('resume-file-input');
+    const dropzone        = document.getElementById('resume-dropzone');
+    const browseBtn       = document.getElementById('resume-browse-btn');
+    const fileCard        = document.getElementById('resume-file-card');
+    const fileNameEl      = document.getElementById('resume-file-name');
+    const fileSizeEl      = document.getElementById('resume-file-size');
+    const replaceBtn      = document.getElementById('resume-replace-btn');
+    const removeBtn       = document.getElementById('resume-remove-btn');
+    const errorAlert      = document.getElementById('resume-error-alert');
+    const errorText       = document.getElementById('resume-error-text');
+    const extractBtn      = document.getElementById('resume-extract-btn');
+    const btnLabel        = extractBtn?.querySelector('.resume-btn-label');
+    const btnArrow        = extractBtn?.querySelector('.resume-btn-arrow');
+    const btnLoader       = extractBtn?.querySelector('.resume-btn-loader');
+
+    const emptyState      = document.getElementById('resume-empty-state');
+    const loadingState    = document.getElementById('resume-loading-state');
+    const outputState     = document.getElementById('resume-output-state');
+    const resultActions   = document.getElementById('resume-result-actions');
+    const uploadAnotherTop = document.getElementById('resume-upload-another-top');
+    const uploadAnotherBtn = document.getElementById('resume-upload-another-btn');
+    const copyBtn         = document.getElementById('resume-copy-btn');
+
+    const metaFilename    = document.getElementById('resume-meta-filename');
+    const metaPages       = document.getElementById('resume-meta-pages');
+    const metaChars       = document.getElementById('resume-meta-chars');
+    const textPreview     = document.getElementById('resume-text-preview');
+
+    if (!fileInput || !dropzone || !extractBtn) return;
+
+    let selectedFile = null;
+    let isExtracting = false;
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function showResumeError(msg) {
+        if (errorText) errorText.textContent = msg;
+        errorAlert?.classList.remove('hidden');
+    }
+
+    function clearResumeError() {
+        if (errorText) errorText.textContent = '';
+        errorAlert?.classList.add('hidden');
+    }
+
+    function setResultView(mode) {
+        emptyState?.classList.toggle('hidden', mode !== 'empty');
+        loadingState?.classList.toggle('hidden', mode !== 'loading');
+        outputState?.classList.toggle('hidden', mode !== 'output');
+        resultActions?.classList.toggle('hidden', mode !== 'output');
+        uploadAnotherTop?.classList.toggle('hidden', mode !== 'output');
+    }
+
+    function setExtractingUI(active) {
+        isExtracting = active;
+        extractBtn.disabled = active || !selectedFile;
+        btnLabel?.classList.toggle('hidden', active);
+        btnArrow?.classList.toggle('hidden', active);
+        btnLoader?.classList.toggle('hidden', !active);
+        if (replaceBtn) replaceBtn.disabled = active;
+        if (removeBtn)  removeBtn.disabled  = active;
+    }
+
+    function clearSelectedFile(resetResults = false) {
+        selectedFile = null;
+        fileInput.value = '';
+        fileCard?.classList.add('hidden');
+        dropzone.classList.remove('hidden');
+        extractBtn.disabled = true;
+        clearResumeError();
+        if (resetResults) {
+            if (textPreview) textPreview.textContent = '';
+            setResultView('empty');
+        }
+    }
+
+    function handleFileSelection(file) {
+        clearResumeError();
+        if (!file) return;
+
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            clearSelectedFile(false);
+            showResumeError('Invalid file type. Please upload a PDF (.pdf) resume.');
+            showToast('Only PDF files are supported', 'error');
+            return;
+        }
+
+        if (file.size === 0) {
+            clearSelectedFile(false);
+            showResumeError('The selected PDF file is empty (0 bytes).');
+            showToast('Selected file is empty', 'error');
+            return;
+        }
+
+        if (file.size > MAX_RESUME_BYTES) {
+            clearSelectedFile(false);
+            showResumeError(`File size (${formatFileSize(file.size)}) exceeds the 5 MB limit.`);
+            showToast('PDF exceeds the 5 MB maximum size', 'error');
+            return;
+        }
+
+        selectedFile = file;
+        if (fileNameEl) fileNameEl.textContent = file.name;
+        if (fileSizeEl) fileSizeEl.textContent = formatFileSize(file.size);
+        fileCard?.classList.remove('hidden');
+        dropzone.classList.add('hidden');
+        extractBtn.disabled = false;
+    }
+
+    // Open file picker
+    browseBtn?.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!isExtracting) fileInput.click();
+    });
+
+    dropzone.addEventListener('click', () => {
+        if (!isExtracting) fileInput.click();
+    });
+
+    dropzone.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && !isExtracting) {
+            e.preventDefault();
+            fileInput.click();
+        }
+    });
+
+    replaceBtn?.addEventListener('click', () => {
+        if (!isExtracting) fileInput.click();
+    });
+
+    removeBtn?.addEventListener('click', () => {
+        if (!isExtracting) {
+            clearSelectedFile(true);
+            showToast('Resume removed', 'info', 2000);
+        }
+    });
+
+    const resetForAnother = () => {
+        if (isExtracting) return;
+        clearSelectedFile(true);
+        fileInput.click();
+    };
+    uploadAnotherBtn?.addEventListener('click', resetForAnother);
+    uploadAnotherTop?.addEventListener('click', resetForAnother);
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (file) handleFileSelection(file);
+    });
+
+    // Drag-and-drop handlers
+    ['dragenter', 'dragover'].forEach(evtName => {
+        dropzone.addEventListener(evtName, e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!isExtracting) dropzone.classList.add('drag-over');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+        dropzone.addEventListener(evtName, e => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('drag-over');
+        });
+    });
+
+    dropzone.addEventListener('drop', e => {
+        if (isExtracting) return;
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0) {
+            handleFileSelection(files[0]);
+        }
+    });
+
+    // Extract Resume -> POST /api/resume/upload
+    extractBtn.addEventListener('click', async () => {
+        if (!selectedFile || isExtracting) return;
+
+        clearResumeError();
+        setExtractingUI(true);
+        setResultView('loading');
+
+        const formData = new FormData();
+        formData.append('resume', selectedFile);
+
+        try {
+            const response = await fetch('/api/resume/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            let data = null;
+            try {
+                data = await response.json();
+            } catch {
+                data = { success: false, error: 'Unexpected server response while extracting PDF.' };
+            }
+
+            if (!response.ok || !data.success) {
+                const errMsg = data?.error || 'Unable to extract text from this PDF.';
+                showResumeError(errMsg);
+                setResultView('empty');
+                showToast(errMsg, 'error', 4200);
+                return;
+            }
+
+            if (metaFilename) {
+                metaFilename.textContent = data.filename || selectedFile.name;
+                metaFilename.title = data.filename || selectedFile.name;
+            }
+            if (metaPages) metaPages.textContent = String(data.page_count ?? 0);
+            if (metaChars) metaChars.textContent = Number(data.character_count ?? 0).toLocaleString();
+            if (textPreview) textPreview.textContent = data.extracted_text || '';
+
+            setResultView('output');
+            showToast('Resume text extracted successfully', 'success');
+        } catch {
+            const msg = 'Could not reach the server. Please verify Flask is running and try again.';
+            showResumeError(msg);
+            setResultView('empty');
+            showToast(msg, 'error', 4200);
+        } finally {
+            setExtractingUI(false);
+        }
+    });
+
+    // Copy extracted text
+    copyBtn?.addEventListener('click', async () => {
+        const text = textPreview?.textContent || '';
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast('Extracted text copied to clipboard', 'success', 2200);
+        } catch {
+            showToast('Unable to copy to clipboard in this browser', 'error', 2600);
+        }
+    });
+})();
+
+/* ══════════════════════════════════════════════════
+   9. BOOTSTRAP
 ══════════════════════════════════════════════════ */
 initCharts();
 syncAllViews();

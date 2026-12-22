@@ -89,7 +89,7 @@
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>
                         </svg>
                         <span>Resume Intelligence</span>
-                        <span class="nav-meta-soon">Soon</span>
+                        <span class="nav-dot-live" title="PDF text extraction active"></span>
                     </button>
                     <button class="nav-item" data-nav="matching">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -583,36 +583,146 @@
                 </section>
 
                 <!-- ═══════════════════════════════════════════════
-                     VIEW 3: RESUME INTELLIGENCE (COMING SOON)
+                     VIEW 3: RESUME INTELLIGENCE (PHASE 1A — PDF EXTRACTION)
                 ═══════════════════════════════════════════════ -->
-                <section class="view-section" id="view-resume" data-title="Resume Intelligence" data-subtitle="Automated CV parsing, skill extraction &amp; candidate structuring">
-                    <div class="coming-soon-hero cs-lavender">
-                        <div class="cs-badge">Coming Soon</div>
-                        <h2>AI Resume Reader</h2>
-                        <p>Upload PDF or DOCX resumes to automatically extract experience, education, project counts, and normalized skills directly into the hiring model.</p>
+                <section class="view-section" id="view-resume" data-title="Resume Intelligence" data-subtitle="Upload a PDF resume to validate and extract readable text">
+
+                    <div class="editorial-welcome resume-header-strip">
+                        <div class="welcome-copy">
+                            <div class="workspace-meta">
+                                <span class="workspace-meta-item">
+                                    <span class="status-dot"></span>
+                                    PDF Extraction Engine Ready
+                                </span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">PDF Only · Max 5 MB</span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">Temporary In-Memory Processing</span>
+                            </div>
+                            <h2 class="welcome-title">PDF Resume Text Extraction</h2>
+                            <p class="welcome-desc">Upload a candidate resume in PDF format to validate the file, extract text across all pages, and inspect the cleaned output.</p>
+                        </div>
+                        <div class="welcome-actions">
+                            <button type="button" class="btn-secondary btn-sm hidden" id="resume-upload-another-top">Upload Another Resume</button>
+                        </div>
                     </div>
 
-                    <div class="cs-grid-2">
-                        <div class="surface-card cs-card">
-                            <div class="cs-dropzone">
-                                <div class="cs-drop-icon">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <div class="resume-workspace-grid">
+
+                        <!-- Left Column: Upload Area & Controls -->
+                        <div class="editorial-panel resume-upload-card">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">Upload Resume PDF</h3>
+                                    <p class="panel-subtitle">Drag and drop a PDF file or browse from your device</p>
                                 </div>
-                                <h3>Drop Candidate Resume</h3>
-                                <p>PDF, DOCX, or TXT up to 10 MB</p>
-                                <button class="btn-secondary" disabled>Upload Disabled · Coming Soon</button>
+                                <span class="soft-tag tag-lavender">Max 5 MB</span>
+                            </div>
+
+                            <!-- Hidden Native File Input -->
+                            <input type="file" id="resume-file-input" accept=".pdf,application/pdf" class="sr-only">
+
+                            <!-- Drag-and-Drop Zone -->
+                            <div class="resume-dropzone" id="resume-dropzone" role="button" tabindex="0" aria-label="Upload PDF resume">
+                                <div class="resume-drop-icon">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                        <polyline points="17 8 12 3 7 8"/>
+                                        <line x1="12" y1="3" x2="12" y2="15"/>
+                                    </svg>
+                                </div>
+                                <h4 class="dropzone-title">Drop your PDF resume here</h4>
+                                <p class="dropzone-hint">or click below to select a file from your computer</p>
+                                <button type="button" class="btn-secondary btn-sm" id="resume-browse-btn">Browse PDF Files</button>
+                                <span class="dropzone-rules">Supported format: .pdf · Up to 5 MB</span>
+                            </div>
+
+                            <!-- Selected File Preview Card -->
+                            <div class="selected-file-card hidden" id="resume-file-card">
+                                <div class="selected-file-info">
+                                    <div class="pdf-file-badge" aria-hidden="true">PDF</div>
+                                    <div class="selected-file-meta">
+                                        <div class="selected-file-name" id="resume-file-name">resume.pdf</div>
+                                        <div class="selected-file-size" id="resume-file-size">0 KB</div>
+                                    </div>
+                                </div>
+                                <div class="selected-file-actions">
+                                    <button type="button" class="text-action-btn primary-text" id="resume-replace-btn">Replace</button>
+                                    <button type="button" class="text-action-btn danger-hover" id="resume-remove-btn">Remove</button>
+                                </div>
+                            </div>
+
+                            <!-- Inline Validation / API Error Alert -->
+                            <div class="resume-error-alert hidden" id="resume-error-alert" role="alert">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                <span id="resume-error-text"></span>
+                            </div>
+
+                            <!-- Extract Action Button -->
+                            <button type="button" class="btn-primary resume-extract-btn" id="resume-extract-btn" disabled>
+                                <span class="resume-btn-label">Extract Resume</span>
+                                <svg class="resume-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                                <span class="resume-btn-loader hidden">
+                                    <span class="spinner"></span>
+                                    <span>Extracting PDF Text…</span>
+                                </span>
+                            </button>
+
+                            <p class="resume-privacy-note">Uploaded resumes are processed temporarily on the server and automatically deleted immediately after extraction.</p>
+                        </div>
+
+                        <!-- Right Column: Extraction Results Panel -->
+                        <div class="editorial-panel resume-results-card" id="resume-results-card">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">Extracted Resume Text</h3>
+                                    <p class="panel-subtitle">Direct text output from the uploaded PDF document</p>
+                                </div>
+                                <div class="panel-header-actions hidden" id="resume-result-actions">
+                                    <button type="button" class="text-action-btn primary-text" id="resume-copy-btn">Copy Text</button>
+                                    <button type="button" class="text-action-btn" id="resume-upload-another-btn">Upload Another</button>
+                                </div>
+                            </div>
+
+                            <!-- Empty State -->
+                            <div class="editorial-empty resume-empty-state" id="resume-empty-state">
+                                <div class="editorial-empty-icon icon-violet">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                                </div>
+                                <h4>No resume extracted yet</h4>
+                                <p>Select a PDF file on the left and click <strong>Extract Resume</strong> to view the filename, page count, character count, and readable text preview.</p>
+                            </div>
+
+                            <!-- Processing State -->
+                            <div class="resume-loading-state hidden" id="resume-loading-state">
+                                <div class="resume-loading-spinner"></div>
+                                <h4>Reading PDF pages…</h4>
+                                <p>Validating file signature and extracting text content safely.</p>
+                            </div>
+
+                            <!-- Extracted Output State -->
+                            <div class="resume-output-state hidden" id="resume-output-state">
+                                <div class="resume-meta-strip">
+                                    <div class="resume-meta-tile meta-tile-blue">
+                                        <span class="resume-meta-label">Filename</span>
+                                        <span class="resume-meta-value" id="resume-meta-filename">—</span>
+                                    </div>
+                                    <div class="resume-meta-tile meta-tile-lavender">
+                                        <span class="resume-meta-label">Total Pages</span>
+                                        <span class="resume-meta-value" id="resume-meta-pages">0</span>
+                                    </div>
+                                    <div class="resume-meta-tile meta-tile-mint">
+                                        <span class="resume-meta-label">Characters</span>
+                                        <span class="resume-meta-value" id="resume-meta-chars">0</span>
+                                    </div>
+                                </div>
+
+                                <div class="resume-preview-wrap">
+                                    <pre class="resume-text-preview" id="resume-text-preview"></pre>
+                                </div>
                             </div>
                         </div>
-                        <div class="surface-card cs-card">
-                            <h3 class="card-heading">Planned Extraction Pipeline</h3>
-                            <p class="card-caption">What this module will automate once enabled</p>
-                            <ul class="cs-feature-list">
-                                <li><span class="check-dot dot-violet"></span>Structured work history &amp; years of experience calculation</li>
-                                <li><span class="check-dot dot-cyan"></span>Degree &amp; institution normalization (B.Sc, B.Tech, M.Tech, MBA, PhD)</li>
-                                <li><span class="check-dot dot-mint"></span>Project portfolio counting &amp; impact scoring</li>
-                                <li><span class="check-dot dot-pink"></span>One-click autofill into Candidate Analysis</li>
-                            </ul>
-                        </div>
+
                     </div>
                 </section>
 

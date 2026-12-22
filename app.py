@@ -1,8 +1,19 @@
 import os
+import tempfile
 from flask import Flask, request, jsonify, render_template
+from werkzeug.utils import secure_filename
 import joblib
 
+from services.resume_parser import (
+    ResumeParseError,
+    extract_resume_text,
+    validate_pdf_signature,
+)
+
 app = Flask(__name__)
+MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+# Allow slight multipart/form-data overhead above the 5 MB file cap
+app.config['MAX_CONTENT_LENGTH'] = MAX_RESUME_SIZE_BYTES + (256 * 1024)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,6 +66,99 @@ def predict():
         return jsonify({'error': f'Invalid value: {e}'}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@app.errorhandler(413)
+def handle_file_too_large(_error):
+    return jsonify({
+        'success': False,
+        'error': 'File exceeds the maximum allowed size of 5 MB.'
+    }), 413
+
+
+@app.route('/api/resume/upload', methods=['POST'])
+def upload_resume():
+    """Validate an uploaded PDF resume, extract its text safely, and return JSON."""
+    if 'resume' not in request.files:
+        return jsonify({
+            'success': False,
+            'error': 'No PDF file was uploaded. Please attach a resume file.'
+        }), 400
+
+    uploaded_file = request.files['resume']
+    raw_filename = (uploaded_file.filename or '').strip()
+
+    if not raw_filename:
+        return jsonify({
+            'success': False,
+            'error': 'No PDF file was selected. Please choose a valid PDF resume.'
+        }), 400
+
+    # Validate .pdf extension without trusting the uploaded filename
+    if not raw_filename.lower().endswith('.pdf'):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid file format. Only PDF (.pdf) files are accepted.'
+        }), 400
+
+    safe_filename = secure_filename(raw_filename)
+    if not safe_filename or not safe_filename.lower().endswith('.pdf'):
+        safe_filename = 'resume.pdf'
+
+    # Read up to MAX_RESUME_SIZE_BYTES + 1 to enforce the 5 MB limit safely
+    file_bytes = uploaded_file.stream.read(MAX_RESUME_SIZE_BYTES + 1)
+
+    if len(file_bytes) == 0:
+        return jsonify({
+            'success': False,
+            'error': 'The uploaded PDF file is empty.'
+        }), 400
+
+    if len(file_bytes) > MAX_RESUME_SIZE_BYTES:
+        return jsonify({
+            'success': False,
+            'error': 'File exceeds the maximum allowed size of 5 MB.'
+        }), 413
+
+    if not validate_pdf_signature(file_bytes[:5]):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid PDF file. The file signature does not match a valid PDF document.'
+        }), 400
+
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+            tmp.write(file_bytes)
+            temp_path = tmp.name
+
+        result = extract_resume_text(temp_path)
+
+        return jsonify({
+            'success': True,
+            'filename': safe_filename,
+            'page_count': result['page_count'],
+            'character_count': result['character_count'],
+            'extracted_text': result['extracted_text'],
+        }), 200
+
+    except ResumeParseError as exc:
+        return jsonify({
+            'success': False,
+            'error': exc.message
+        }), exc.status_code
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Unable to extract text from this PDF.'
+        }), 500
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+
 
 if __name__ == '__main__':
     app.run(debug=True)
