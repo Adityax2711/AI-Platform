@@ -120,11 +120,11 @@ function navigateTo(viewName) {
     }
 }
 
-document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', e => {
-        if (el.tagName === 'A') e.preventDefault();
-        navigateTo(el.dataset.nav);
-    });
+document.addEventListener('click', e => {
+    const navTrigger = e.target.closest('[data-nav]');
+    if (!navTrigger) return;
+    if (navTrigger.tagName === 'A') e.preventDefault();
+    navigateTo(navTrigger.dataset.nav);
 });
 
 document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
@@ -144,9 +144,10 @@ function updateKPIs() {
     const rejected = total - hired;
     const hireRate = total ? Math.round((hired / total) * 100) : 0;
     const rejRate  = total ? Math.round((rejected / total) * 100) : 0;
-    const avgScore = total
-        ? (predictions.reduce((sum, p) => sum + Number(p.ai_score || 0), 0) / total).toFixed(1)
-        : '—';
+    const avgScoreNum = total
+        ? predictions.reduce((sum, p) => sum + Number(p.ai_score || 0), 0) / total
+        : null;
+    const avgScore = avgScoreNum !== null ? avgScoreNum.toFixed(1) : '—';
 
     const setText = (id, val) => {
         const el = document.getElementById(id);
@@ -159,9 +160,118 @@ function updateKPIs() {
     setText('kpi-hired-sub', `${hireRate}% approval rate`);
     setText('kpi-rejected', rejected);
     setText('kpi-rejected-sub', `${rejRate}% rejection rate`);
-    setText('kpi-avg-score', avgScore === '—' ? '—' : `${avgScore}`);
-    setText('kpi-avg-sub', total ? 'Mean AI score (0–100)' : 'Across evaluated profiles');
+    setText('kpi-avg-score', avgScore);
+    setText('kpi-avg-sub', total ? 'Mean across evaluated profiles' : 'Across evaluated profiles');
     setText('ledger-count', `${total} ${total === 1 ? 'record' : 'records'}`);
+
+    // Compact editorial welcome session metadata
+    setText(
+        'workspace-session-status',
+        total ? `${total} ${total === 1 ? 'evaluation' : 'evaluations'} · Last at ${predictions[0].timeLabel}` : 'No evaluations yet'
+    );
+
+    // Dominant metric pipeline ratio bar
+    const hireSeg = document.getElementById('pipeline-seg-hire');
+    const rejSeg  = document.getElementById('pipeline-seg-reject');
+    const legend  = document.getElementById('pipeline-bar-legend');
+    if (hireSeg) hireSeg.style.width = total ? `${hireRate}%` : '0%';
+    if (rejSeg)  rejSeg.style.width  = total ? `${rejRate}%`  : '0%';
+    if (legend) {
+        legend.innerHTML = total
+            ? `<span>${hired} Hired (${hireRate}%)</span><span>${rejected} Rejected (${rejRate}%)</span>`
+            : `<span>Awaiting first candidate evaluation</span>`;
+    }
+
+    // Compact mean AI score mini-bar
+    const avgBar = document.getElementById('kpi-avg-bar');
+    if (avgBar) avgBar.style.width = avgScoreNum !== null ? `${Math.min(100, Math.round(avgScoreNum))}%` : '0%';
+}
+
+function renderRolePipelines() {
+    const container = document.getElementById('role-pipeline-list');
+    if (!container) return;
+
+    const roles = [
+        { name: 'AI Researcher',         color: PALETTE.violet },
+        { name: 'Data Scientist',        color: PALETTE.skyCyan },
+        { name: 'Software Engineer',     color: PALETTE.mintDeep },
+        { name: 'Cybersecurity Analyst', color: PALETTE.pinkDeep }
+    ];
+
+    container.innerHTML = roles.map(r => {
+        const roleItems = predictions.filter(p => p.job_role === r.name);
+        const count = roleItems.length;
+        const hiredCount = roleItems.filter(p => p.verdict === 'Hired').length;
+        const countLabel = count
+            ? `${count} eval · ${hiredCount} hired`
+            : '0 evaluated';
+        return `
+            <button type="button" class="role-pipeline-btn" data-prefill-role="${escapeHtml(r.name)}">
+                <span class="role-pipeline-left">
+                    <span class="role-accent-dot" style="background:${r.color};"></span>
+                    <span class="role-pipeline-name">${escapeHtml(r.name)}</span>
+                </span>
+                <span class="role-pipeline-right">
+                    <span class="role-pipeline-count">${escapeHtml(countLabel)}</span>
+                    <span class="role-pipeline-arrow" aria-hidden="true">→</span>
+                </span>
+            </button>
+        `;
+    }).join('');
+}
+
+// Prefill job_role and jump straight to Candidate Analysis when a role pipeline is clicked
+document.addEventListener('click', e => {
+    const roleBtn = e.target.closest('[data-prefill-role]');
+    if (!roleBtn) return;
+    const roleName = roleBtn.dataset.prefillRole;
+    const roleSelect = document.getElementById('job_role');
+    showForm();
+    navigateTo('analysis');
+    if (roleSelect) {
+        roleSelect.value = roleName;
+        updateFormProgress();
+        updateStrengthPreview();
+    }
+    showToast(`Role pre-selected: ${roleName}`, 'info', 2200);
+});
+
+function renderSessionInsights() {
+    const body = document.getElementById('recruitment-insights-body');
+    if (!body) return;
+
+    if (!predictions.length) {
+        body.innerHTML = `<p class="insights-empty-copy">Evaluate candidates to surface top-scoring roles, education patterns, and hire-rate summaries.</p>`;
+        return;
+    }
+
+    // Highest AI score candidate
+    const topCandidate = predictions.reduce((best, cur) =>
+        Number(cur.ai_score) > Number(best.ai_score) ? cur : best
+    , predictions[0]);
+
+    // Most evaluated role
+    const roleCounts = {};
+    predictions.forEach(p => { roleCounts[p.job_role] = (roleCounts[p.job_role] || 0) + 1; });
+    const topRole = Object.entries(roleCounts).sort((a, b) => b[1] - a[1])[0];
+
+    // Average experience
+    const avgExp = (predictions.reduce((s, p) => s + Number(p.experience || 0), 0) / predictions.length).toFixed(1);
+
+    body.innerHTML = `
+        <div class="insight-row">
+            <span class="insight-label">Highest AI Score</span>
+            <span class="insight-val">${escapeHtml(topCandidate.ai_score)}/100 · ${escapeHtml(topCandidate.job_role)}</span>
+        </div>
+        <div class="insight-row">
+            <span class="insight-label">Most Evaluated Role</span>
+            <span class="insight-val">${escapeHtml(topRole[0])} (${topRole[1]})</span>
+        </div>
+        <div class="insight-row">
+            <span class="insight-label">Average Experience</span>
+            <span class="insight-val">${escapeHtml(avgExp)} years</span>
+        </div>
+    `;
 }
 
 function renderActivityFeeds() {
@@ -172,7 +282,16 @@ function renderActivityFeeds() {
     // Dashboard Recent Activity (latest 6)
     if (dashList) {
         if (!predictions.length) {
-            dashList.innerHTML = `<div class="empty-row"><p>No candidate evaluations yet. Run a prediction to see live activity here.</p></div>`;
+            dashList.innerHTML = `
+                <div class="editorial-empty">
+                    <div class="editorial-empty-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+                    </div>
+                    <h4>No candidate evaluations yet</h4>
+                    <p>Run your first prediction to review candidate profiles, AI scores, and hiring verdicts here.</p>
+                    <button class="btn-primary btn-sm" data-nav="analysis">Evaluate First Candidate</button>
+                </div>
+            `;
         } else {
             dashList.innerHTML = predictions.slice(0, 6).map(item => {
                 const cls = item.verdict.toLowerCase();
@@ -182,8 +301,9 @@ function renderActivityFeeds() {
                         <div class="activity-avatar ${cls}">${escapeHtml(initials)}</div>
                         <div class="activity-main">
                             <div class="activity-role">${escapeHtml(item.job_role)}</div>
-                            <div class="activity-meta">${escapeHtml(item.education)} · ${escapeHtml(item.experience)} yrs exp · ${escapeHtml(item.projects)} projects · AI Score ${escapeHtml(item.ai_score)}</div>
+                            <div class="activity-meta">${escapeHtml(item.education)} · ${escapeHtml(item.experience)} yrs exp · ${escapeHtml(item.projects)} projects</div>
                         </div>
+                        <span class="activity-score-chip">AI ${escapeHtml(item.ai_score)}</span>
                         <span class="verdict-pill ${cls}">${escapeHtml(item.verdict)}</span>
                         <span class="activity-time">${escapeHtml(item.timeLabel)}</span>
                     </div>
@@ -237,9 +357,11 @@ function renderActivityFeeds() {
     }
 }
 
-function toggleEmptyState(id, isEmpty) {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle('hidden', !isEmpty);
+function toggleChartVisibility(wrapId, emptyId, hasData) {
+    const wrap  = document.getElementById(wrapId);
+    const empty = document.getElementById(emptyId);
+    if (wrap)  wrap.classList.toggle('hidden', !hasData);
+    if (empty) empty.classList.toggle('hidden', hasData);
 }
 
 function initCharts() {
@@ -400,16 +522,19 @@ function initCharts() {
 
 function updateAllCharts() {
     const hasData = predictions.length > 0;
-    toggleEmptyState('dist-empty', !hasData);
-    toggleEmptyState('analytics-empty', !hasData);
-    toggleEmptyState('edu-empty', !hasData);
-    toggleEmptyState('trend-empty', !hasData);
+    toggleChartVisibility('dist-chart-wrap', 'dist-empty', hasData);
+    toggleChartVisibility('analytics-chart-wrap', 'analytics-empty', hasData);
+    toggleChartVisibility('edu-chart-wrap', 'edu-empty', hasData);
+    toggleChartVisibility('trend-chart-wrap', 'trend-empty', hasData);
+
+    if (!hasData) return;
 
     // 1. Hiring Distribution
     if (charts.dist) {
         const hired    = predictions.filter(p => p.verdict === 'Hired').length;
         const rejected = predictions.length - hired;
-        charts.dist.data.datasets[0].data = hasData ? [hired, rejected] : [0, 0];
+        charts.dist.data.datasets[0].data = [hired, rejected];
+        charts.dist.resize();
         charts.dist.update();
     }
 
@@ -428,6 +553,7 @@ function updateAllCharts() {
         charts.analytics.data.labels = activeRoles.map(r => r.replace(' ', '\n'));
         charts.analytics.data.datasets[0].data = avgScores;
         charts.analytics.data.datasets[1].data = hiredCounts;
+        charts.analytics.resize();
         charts.analytics.update();
     }
 
@@ -442,6 +568,7 @@ function updateAllCharts() {
         charts.education.data.datasets[1].data = activeDegrees.map(d =>
             predictions.filter(p => p.education === d && p.verdict === 'Rejected').length
         );
+        charts.education.resize();
         charts.education.update();
     }
 
@@ -453,12 +580,15 @@ function updateAllCharts() {
         charts.trend.data.datasets[0].pointBackgroundColor = chronological.map(p =>
             p.verdict === 'Hired' ? PALETTE.mintDeep : PALETTE.pinkDeep
         );
+        charts.trend.resize();
         charts.trend.update();
     }
 }
 
 function syncAllViews() {
     updateKPIs();
+    renderRolePipelines();
+    renderSessionInsights();
     renderActivityFeeds();
     updateAllCharts();
 }

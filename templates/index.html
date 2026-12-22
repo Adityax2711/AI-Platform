@@ -36,7 +36,7 @@
                 <a href="#dashboard" class="brand-link" data-nav="dashboard">
                     <div class="brand-logo" aria-hidden="true">
                         <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect width="36" height="36" rx="11" fill="url(#brandGrad)"/>
+                            <rect width="36" height="36" rx="10" fill="url(#brandGrad)"/>
                             <path d="M11 18.5C11 14.3579 14.3579 11 18.5 11H25V17.5C25 21.6421 21.6421 25 17.5 25H11V18.5Z" fill="white" fill-opacity="0.22"/>
                             <path d="M13.5 22.5L18 13.5L22.5 22.5M15.2 19.5H20.8" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                             <circle cx="24.5" cy="11.5" r="2.2" fill="#A9DEC8"/>
@@ -60,22 +60,22 @@
 
             <nav class="sidebar-nav">
                 <div class="nav-group">
-                    <span class="nav-group-label">Core Workspace</span>
+                    <span class="nav-group-label">Workspace</span>
                     <button class="nav-item active" data-nav="dashboard">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/>
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
                         </svg>
                         <span>Dashboard</span>
                     </button>
                     <button class="nav-item" data-nav="analysis">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>
                         </svg>
                         <span>Candidate Analysis</span>
-                        <span class="nav-pill nav-pill-live">Live</span>
+                        <span class="nav-dot-live" title="Active ML predictor"></span>
                     </button>
                     <button class="nav-item" data-nav="analytics">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M3 3v18h18"/><path d="M7 16l4-4 4 2 5-6"/>
                         </svg>
                         <span>Analytics</span>
@@ -83,48 +83,48 @@
                 </div>
 
                 <div class="nav-group">
-                    <span class="nav-group-label">AI Intelligence Suite</span>
+                    <span class="nav-group-label">AI Modules</span>
                     <button class="nav-item" data-nav="resume">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>
                         </svg>
                         <span>Resume Intelligence</span>
-                        <span class="nav-pill nav-pill-soon">Soon</span>
+                        <span class="nav-meta-soon">Soon</span>
                     </button>
                     <button class="nav-item" data-nav="matching">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>
                         </svg>
                         <span>Job Matching</span>
-                        <span class="nav-pill nav-pill-soon">Soon</span>
+                        <span class="nav-meta-soon">Soon</span>
                     </button>
                     <button class="nav-item" data-nav="explainable">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 2a7 7 0 0 0-4 12.7V17a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2.3A7 7 0 0 0 12 2z"/><line x1="9" y1="22" x2="15" y2="22"/>
                         </svg>
                         <span>Explainable AI</span>
-                        <span class="nav-pill nav-pill-soon">Soon</span>
+                        <span class="nav-meta-soon">Soon</span>
                     </button>
                     <button class="nav-item" data-nav="skillgap">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
                         </svg>
                         <span>Skill Gap Analysis</span>
-                        <span class="nav-pill nav-pill-soon">Soon</span>
+                        <span class="nav-meta-soon">Soon</span>
                     </button>
                     <button class="nav-item" data-nav="interview">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                         </svg>
                         <span>Interview Assistant</span>
-                        <span class="nav-pill nav-pill-soon">Soon</span>
+                        <span class="nav-meta-soon">Soon</span>
                     </button>
                 </div>
 
                 <div class="nav-group nav-group-bottom">
                     <span class="nav-group-label">System</span>
                     <button class="nav-item" data-nav="settings">
-                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                         </svg>
                         <span>Settings</span>
@@ -133,12 +133,12 @@
             </nav>
 
             <div class="sidebar-footer">
-                <div class="model-status-card">
-                    <div class="model-status-top">
-                        <span class="status-dot"></span>
-                        <span class="model-status-title">ML Engine Online</span>
+                <div class="engine-status-strip">
+                    <span class="status-dot"></span>
+                    <div class="engine-status-copy">
+                        <span class="engine-status-title">ML Engine Active</span>
+                        <span class="engine-status-meta">Flask API · 6 features</span>
                     </div>
-                    <p class="model-status-meta">Flask API · 6-Feature Classifier</p>
                 </div>
             </div>
         </aside>
@@ -173,135 +173,198 @@
             <main class="content-wrap">
 
                 <!-- ═══════════════════════════════════════════════
-                     VIEW 1: DASHBOARD
+                     VIEW 1: DASHBOARD (EDITORIAL ASYMMETRIC LAYOUT)
                 ═══════════════════════════════════════════════ -->
-                <section class="view-section active" id="view-dashboard" data-title="Dashboard" data-subtitle="Real-time recruitment overview &amp; AI prediction metrics">
+                <section class="view-section active" id="view-dashboard" data-title="Dashboard" data-subtitle="Recruitment pipeline &amp; ML candidate evaluation overview">
 
-                    <!-- Hero Welcome Banner -->
-                    <div class="dashboard-banner">
-                        <div class="banner-copy">
-                            <span class="banner-eyebrow">AI Recruitment Intelligence</span>
-                            <h2>Make confident, data-backed hiring decisions</h2>
-                            <p>Evaluate candidates with your trained machine learning model and track live hiring outcomes across roles and qualifications.</p>
+                    <!-- TOP: Compact Editorial Welcome Header -->
+                    <div class="editorial-welcome">
+                        <div class="welcome-copy">
+                            <div class="workspace-meta">
+                                <span class="workspace-meta-item">
+                                    <span class="status-dot"></span>
+                                    Hiring Classifier Ready
+                                </span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">4 Active Role Pipelines</span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item" id="workspace-session-status">No evaluations yet</span>
+                            </div>
+                            <h2 class="welcome-title">Hiring Overview</h2>
+                            <p class="welcome-desc">Track candidate evaluations, pipeline decisions, and role-level AI scoring from your live ML model.</p>
                         </div>
-                        <div class="banner-actions">
-                            <button class="btn-primary" data-nav="analysis">
+                        <div class="welcome-actions">
+                            <button class="btn-secondary btn-sm" data-nav="analytics">Open Ledger</button>
+                            <button class="btn-primary btn-sm" data-nav="analysis">
                                 <span>Evaluate Candidate</span>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                             </button>
-                            <button class="btn-secondary" data-nav="analytics">View Analytics</button>
                         </div>
                     </div>
 
-                    <!-- KPI Cards Grid (Subtle Pastel Backgrounds) -->
-                    <div class="kpi-grid">
-                        <div class="kpi-card kpi-blue">
-                            <div class="kpi-header">
-                                <span class="kpi-label">Total Candidates</span>
-                                <div class="kpi-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                </div>
-                            </div>
-                            <div class="kpi-value" id="kpi-total">0</div>
-                            <div class="kpi-foot" id="kpi-total-sub">Evaluated in workspace</div>
-                        </div>
+                    <!-- SECTION ONE: Asymmetric Candidate Overview Metrics (Varied Proportions) -->
+                    <div class="metrics-asymmetric-grid">
 
-                        <div class="kpi-card kpi-mint">
-                            <div class="kpi-header">
-                                <span class="kpi-label">Hire Predictions</span>
-                                <div class="kpi-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                                </div>
-                            </div>
-                            <div class="kpi-value" id="kpi-hired">0</div>
-                            <div class="kpi-foot" id="kpi-hired-sub">0% approval rate</div>
-                        </div>
-
-                        <div class="kpi-card kpi-pink">
-                            <div class="kpi-header">
-                                <span class="kpi-label">Reject Predictions</span>
-                                <div class="kpi-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                                </div>
-                            </div>
-                            <div class="kpi-value" id="kpi-rejected">0</div>
-                            <div class="kpi-foot" id="kpi-rejected-sub">0% rejection rate</div>
-                        </div>
-
-                        <div class="kpi-card kpi-lavender">
-                            <div class="kpi-header">
-                                <span class="kpi-label">Average AI Score</span>
-                                <div class="kpi-icon-box">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                                </div>
-                            </div>
-                            <div class="kpi-value" id="kpi-avg-score">—</div>
-                            <div class="kpi-foot" id="kpi-avg-sub">Across evaluated profiles</div>
-                        </div>
-                    </div>
-
-                    <!-- Charts Row -->
-                    <div class="dashboard-charts-grid">
-                        <!-- Hiring Distribution -->
-                        <div class="surface-card chart-card">
-                            <div class="card-top">
+                        <!-- Dominant Metric: Total Evaluated + Live Pipeline Ratio Bar -->
+                        <div class="metric-dominant">
+                            <div class="metric-dom-top">
                                 <div>
-                                    <h3 class="card-heading">Hiring Distribution</h3>
-                                    <p class="card-caption">Live split of Hired vs Rejected predictions</p>
+                                    <span class="metric-kicker">Candidate Evaluations</span>
+                                    <div class="metric-dom-row">
+                                        <span class="metric-dom-value" id="kpi-total">0</span>
+                                        <span class="metric-dom-sub" id="kpi-total-sub">0 evaluated in workspace</span>
+                                    </div>
                                 </div>
-                                <span class="soft-tag tag-mint">Real Data</span>
+                                <span class="metric-context-label">Pipeline Ratio</span>
                             </div>
-                            <div class="chart-stage chart-stage-doughnut">
+                            <div class="pipeline-bar-wrap">
+                                <div class="pipeline-bar-track" aria-label="Hire vs Reject pipeline split">
+                                    <div class="pipeline-seg pipeline-seg-hire" id="pipeline-seg-hire" style="width: 0%"></div>
+                                    <div class="pipeline-seg pipeline-seg-reject" id="pipeline-seg-reject" style="width: 0%"></div>
+                                </div>
+                                <div class="pipeline-bar-legend" id="pipeline-bar-legend">
+                                    <span>Awaiting first candidate evaluation</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stacked Compact Indicators: Hire & Reject Predictions -->
+                        <div class="metric-outcomes-stack">
+                            <div class="outcome-strip outcome-hire">
+                                <div class="outcome-strip-left">
+                                    <span class="outcome-strip-label">Hire Predictions</span>
+                                    <span class="outcome-strip-sub" id="kpi-hired-sub">0% approval rate</span>
+                                </div>
+                                <span class="outcome-strip-value" id="kpi-hired">0</span>
+                            </div>
+                            <div class="outcome-strip outcome-reject">
+                                <div class="outcome-strip-left">
+                                    <span class="outcome-strip-label">Reject Predictions</span>
+                                    <span class="outcome-strip-sub" id="kpi-rejected-sub">0% rejection rate</span>
+                                </div>
+                                <span class="outcome-strip-value" id="kpi-rejected">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Compact Score Component: Average AI Score -->
+                        <div class="metric-score-compact">
+                            <span class="metric-kicker">Mean AI Score</span>
+                            <div class="score-compact-readout">
+                                <span class="score-compact-num" id="kpi-avg-score">—</span>
+                                <span class="score-compact-unit">/ 100</span>
+                            </div>
+                            <div class="score-mini-track">
+                                <div class="score-mini-fill" id="kpi-avg-bar" style="width: 0%"></div>
+                            </div>
+                            <span class="score-compact-foot" id="kpi-avg-sub">Across evaluated profiles</span>
+                        </div>
+
+                    </div>
+
+                    <!-- SECTION TWO: 60% Recent Candidate Activity / 40% Role Pipeline & Quick Actions -->
+                    <div class="workspace-split-60-40">
+
+                        <!-- Left ~60%: Recent Candidate Activity -->
+                        <div class="editorial-panel activity-panel">
+                            <div class="panel-header">
+                                <div>
+                                    <h3 class="panel-title">Recent Candidate Activity</h3>
+                                    <p class="panel-subtitle">Latest profiles evaluated through the hiring model</p>
+                                </div>
+                                <div class="panel-header-actions">
+                                    <button class="text-action-btn danger-hover" id="dashboard-clear-btn">Clear</button>
+                                    <button class="text-action-btn primary-text" data-nav="analysis">+ New Evaluation</button>
+                                </div>
+                            </div>
+                            <div class="activity-list" id="dashboard-activity-list">
+                                <div class="editorial-empty">
+                                    <div class="editorial-empty-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+                                    </div>
+                                    <h4>No candidate evaluations yet</h4>
+                                    <p>Run your first prediction to review candidate profiles, AI scores, and hiring verdicts here.</p>
+                                    <button class="btn-primary btn-sm" data-nav="analysis">Evaluate First Candidate</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right ~40%: Role Pipeline Quick Launch & Live Insights -->
+                        <div class="workspace-side-column">
+
+                            <!-- Role-wise Quick Evaluation -->
+                            <div class="editorial-panel role-pipeline-panel">
+                                <div class="panel-header compact-header">
+                                    <div>
+                                        <h3 class="panel-title">Role Pipelines</h3>
+                                        <p class="panel-subtitle">Select a role to prefill a quick evaluation</p>
+                                    </div>
+                                </div>
+                                <div class="role-pipeline-list" id="role-pipeline-list">
+                                    <!-- Populated dynamically with real counts -->
+                                </div>
+                            </div>
+
+                            <!-- Live Recruitment Insights (Real Data Only) -->
+                            <div class="editorial-panel insights-panel">
+                                <div class="panel-header compact-header">
+                                    <div>
+                                        <h3 class="panel-title">Session Insights</h3>
+                                        <p class="panel-subtitle">Derived directly from recorded predictions</p>
+                                    </div>
+                                </div>
+                                <div class="insights-body" id="recruitment-insights-body">
+                                    <p class="insights-empty-copy">Evaluate candidates to surface top-scoring roles, education patterns, and hire-rate summaries.</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- SECTION THREE: Asymmetric Hiring Analytics (38% Distribution / 62% Role Scoring) -->
+                    <div class="analytics-split-38-62">
+
+                        <!-- Left ~38%: Hiring Distribution -->
+                        <div class="editorial-panel analytics-panel">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">Hiring Outcome Split</h3>
+                                    <p class="panel-subtitle">Proportion of Hired vs Rejected decisions</p>
+                                </div>
+                            </div>
+                            <div class="chart-body hidden" id="dist-chart-wrap">
                                 <canvas id="hiring-dist-chart"></canvas>
-                                <div class="chart-empty-state" id="dist-empty">
-                                    <div class="empty-icon">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
-                                    </div>
-                                    <p>No predictions recorded yet</p>
-                                    <button class="btn-link" data-nav="analysis">Run your first evaluation →</button>
+                            </div>
+                            <div class="editorial-empty compact-empty" id="dist-empty">
+                                <div class="editorial-empty-icon icon-mint">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
                                 </div>
+                                <h4>Outcome breakdown pending</h4>
+                                <p>Shows the live ratio of Hire and Reject predictions once you evaluate candidates.</p>
+                                <button class="btn-link" data-nav="analysis">Start first evaluation →</button>
                             </div>
                         </div>
 
-                        <!-- Candidate Analytics -->
-                        <div class="surface-card chart-card chart-card-wide">
-                            <div class="card-top">
+                        <!-- Right ~62%: Role-Level Scoring -->
+                        <div class="editorial-panel analytics-panel">
+                            <div class="panel-header compact-header">
                                 <div>
-                                    <h3 class="card-heading">Candidate Analytics</h3>
-                                    <p class="card-caption">Average AI score and candidate volume by job role</p>
+                                    <h3 class="panel-title">Role-Level AI Scoring</h3>
+                                    <p class="panel-subtitle">Average AI score and hire volume across evaluated job roles</p>
                                 </div>
-                                <span class="soft-tag tag-violet">By Role</span>
                             </div>
-                            <div class="chart-stage">
+                            <div class="chart-body hidden" id="analytics-chart-wrap">
                                 <canvas id="candidate-analytics-chart"></canvas>
-                                <div class="chart-empty-state" id="analytics-empty">
-                                    <div class="empty-icon">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>
-                                    </div>
-                                    <p>Submit candidates to unlock role-level analytics</p>
-                                    <button class="btn-link" data-nav="analysis">Go to Candidate Analysis →</button>
+                            </div>
+                            <div class="editorial-empty compact-empty" id="analytics-empty">
+                                <div class="editorial-empty-icon icon-violet">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>
                                 </div>
+                                <h4>Role benchmarks appear here</h4>
+                                <p>Compare average AI scores and hired counts across AI Researcher, Data Scientist, Software Engineer, and Cybersecurity Analyst.</p>
+                                <button class="btn-link" data-nav="analysis">Evaluate a candidate →</button>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Recent Activity -->
-                    <div class="surface-card activity-card">
-                        <div class="card-top">
-                            <div>
-                                <h3 class="card-heading">Recent Activity</h3>
-                                <p class="card-caption">Latest candidate evaluations from the ML model</p>
-                            </div>
-                            <div class="card-top-actions">
-                                <button class="btn-ghost-sm" id="dashboard-clear-btn">Clear History</button>
-                                <button class="btn-soft-sm" data-nav="analysis">+ Evaluate</button>
-                            </div>
-                        </div>
-                        <div class="activity-list" id="dashboard-activity-list">
-                            <div class="empty-row">
-                                <p>No candidate evaluations yet. Run a prediction to see live activity here.</p>
-                            </div>
-                        </div>
                     </div>
 
                 </section>
@@ -702,11 +765,12 @@
                                 </div>
                                 <span class="soft-tag tag-blue">Degrees</span>
                             </div>
-                            <div class="chart-stage">
+                            <div class="chart-body hidden" id="edu-chart-wrap">
                                 <canvas id="education-chart"></canvas>
-                                <div class="chart-empty-state" id="edu-empty">
-                                    <p>Run evaluations to see education trends</p>
-                                </div>
+                            </div>
+                            <div class="editorial-empty compact-empty" id="edu-empty">
+                                <h4>No degree breakdown yet</h4>
+                                <p>Evaluate candidates across B.Sc, B.Tech, MBA, M.Tech, or PhD to compare hiring rates.</p>
                             </div>
                         </div>
 
@@ -718,11 +782,12 @@
                                 </div>
                                 <span class="soft-tag tag-pink">Timeline</span>
                             </div>
-                            <div class="chart-stage">
+                            <div class="chart-body hidden" id="trend-chart-wrap">
                                 <canvas id="score-trend-chart"></canvas>
-                                <div class="chart-empty-state" id="trend-empty">
-                                    <p>Run evaluations to plot AI score history</p>
-                                </div>
+                            </div>
+                            <div class="editorial-empty compact-empty" id="trend-empty">
+                                <h4>No score timeline yet</h4>
+                                <p>Each submitted evaluation plots its AI score chronologically, colour-coded by verdict.</p>
                             </div>
                         </div>
                     </div>
