@@ -60,10 +60,10 @@ def _build_client(api_key: str) -> genai.Client:
 
 def _call_gemini(resume_text: str) -> str:
     load_dotenv()
-    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         raise AIExtractionError(
-            "AI extraction service is not configured on the server.",
+            "AI extraction service is not configured on the server. Set GEMINI_API_KEY in Vercel Environment Variables and redeploy.",
             status_code=503,
         )
 
