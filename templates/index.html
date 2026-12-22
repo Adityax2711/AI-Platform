@@ -720,9 +720,136 @@
                                 <div class="resume-preview-wrap">
                                     <pre class="resume-text-preview" id="resume-text-preview"></pre>
                                 </div>
+
+                                <!-- Phase 1B Trigger Bar -->
+                                <div class="resume-ai-trigger-bar">
+                                    <div class="ai-trigger-copy">
+                                        <strong>Ready for AI Extraction</strong>
+                                        <span>Structure skills, education, experience, projects &amp; certifications via Gemini AI.</span>
+                                    </div>
+                                    <button type="button" class="btn-primary resume-analyze-btn" id="resume-analyze-btn">
+                                        <span class="analyze-btn-label">Analyze Resume with AI</span>
+                                        <svg class="analyze-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg>
+                                        <span class="analyze-btn-loader hidden">
+                                            <span class="spinner"></span>
+                                            <span>Analyzing with AI…</span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Phase 1B Error Alert -->
+                                <div class="resume-error-alert hidden" id="resume-ai-error-alert" role="alert">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                    <span id="resume-ai-error-text"></span>
+                                </div>
                             </div>
                         </div>
 
+                    </div>
+
+                    <!-- Phase 1B: AI Structured Candidate Profile Panel -->
+                    <div class="editorial-panel ai-profile-panel hidden" id="resume-ai-section">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Structured Candidate Profile</h3>
+                                <p class="panel-subtitle">Validated JSON output extracted strictly from the uploaded resume</p>
+                            </div>
+                            <span class="soft-tag tag-violet">Gemini AI · Verified Schema</span>
+                        </div>
+
+                        <!-- AI Loading State -->
+                        <div class="resume-loading-state hidden" id="resume-ai-loading">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Analyzing resume with Gemini AI…</h4>
+                            <p>Extracting personal details, skills, education, work history, projects, and certifications.</p>
+                        </div>
+
+                        <!-- AI Output Container -->
+                        <div class="ai-profile-output hidden" id="resume-ai-output">
+
+                            <!-- Extraction Warnings -->
+                            <div class="ai-warnings-box hidden" id="ai-warnings-box">
+                                <div class="ai-warnings-title">Extraction Notes &amp; Warnings</div>
+                                <ul class="ai-warnings-list" id="ai-warnings-list"></ul>
+                            </div>
+
+                            <!-- 1. Personal Info + 2. Education -->
+                            <div class="ai-profile-grid-2">
+                                <div class="ai-section-card ai-card-blue">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-violet"></span>
+                                        <h4>Personal Information</h4>
+                                    </div>
+                                    <div id="ai-personal-content"></div>
+                                </div>
+
+                                <div class="ai-section-card ai-card-lavender">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-cyan"></span>
+                                        <h4>Education</h4>
+                                    </div>
+                                    <div id="ai-education-content"></div>
+                                </div>
+                            </div>
+
+                            <!-- 3. Technical Skills -->
+                            <div class="ai-section-card">
+                                <div class="ai-section-head">
+                                    <span class="section-dot dot-mint"></span>
+                                    <h4>Technical Skills</h4>
+                                </div>
+                                <div id="ai-skills-content"></div>
+                            </div>
+
+                            <!-- 4. Professional Experience + 5. Internships -->
+                            <div class="ai-profile-grid-2">
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-violet"></span>
+                                        <h4>Professional Experience</h4>
+                                        <span class="ai-exp-pill" id="ai-exp-years-pill">Not specified</span>
+                                    </div>
+                                    <div id="ai-experience-content"></div>
+                                </div>
+
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-cyan"></span>
+                                        <h4>Internships</h4>
+                                    </div>
+                                    <div id="ai-internships-content"></div>
+                                </div>
+                            </div>
+
+                            <!-- 6. Projects -->
+                            <div class="ai-section-card">
+                                <div class="ai-section-head">
+                                    <span class="section-dot dot-mint"></span>
+                                    <h4>Projects</h4>
+                                </div>
+                                <div id="ai-projects-content"></div>
+                            </div>
+
+                            <!-- 7. Certifications + 8. Achievements -->
+                            <div class="ai-profile-grid-2">
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-violet"></span>
+                                        <h4>Certifications</h4>
+                                    </div>
+                                    <div id="ai-certifications-content"></div>
+                                </div>
+
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-pink"></span>
+                                        <h4>Achievements &amp; Additional</h4>
+                                    </div>
+                                    <div id="ai-achievements-content"></div>
+                                </div>
+                            </div>
+
+                        </div>
                     </div>
                 </section>
 

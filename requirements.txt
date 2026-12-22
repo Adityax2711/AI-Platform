@@ -4,3 +4,6 @@ scikit-learn==1.5.1
 numpy==1.26.4
 gunicorn==22.0.0
 pdfplumber==0.11.4
+google-genai>=1.0.0
+python-dotenv>=1.0.0
+pydantic>=2.0.0

@@ -962,10 +962,39 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     const metaChars       = document.getElementById('resume-meta-chars');
     const textPreview     = document.getElementById('resume-text-preview');
 
+    // Phase 1B AI Analysis elements
+    const analyzeBtn      = document.getElementById('resume-analyze-btn');
+    const analyzeLabel    = analyzeBtn?.querySelector('.analyze-btn-label');
+    const analyzeIcon     = analyzeBtn?.querySelector('.analyze-btn-icon');
+    const analyzeLoader   = analyzeBtn?.querySelector('.analyze-btn-loader');
+    const aiErrorAlert    = document.getElementById('resume-ai-error-alert');
+    const aiErrorText     = document.getElementById('resume-ai-error-text');
+    const aiSection       = document.getElementById('resume-ai-section');
+    const aiLoading       = document.getElementById('resume-ai-loading');
+    const aiOutput        = document.getElementById('resume-ai-output');
+    const aiWarningsBox   = document.getElementById('ai-warnings-box');
+    const aiWarningsList  = document.getElementById('ai-warnings-list');
+
     if (!fileInput || !dropzone || !extractBtn) return;
 
     let selectedFile = null;
     let isExtracting = false;
+    let isAnalyzing  = false;
+    let lastResumeId = null;
+    let lastExtractedText = '';
+
+    function resetAIAnalysis() {
+        isAnalyzing = false;
+        aiErrorAlert?.classList.add('hidden');
+        if (aiErrorText) aiErrorText.textContent = '';
+        aiSection?.classList.add('hidden');
+        aiLoading?.classList.add('hidden');
+        aiOutput?.classList.add('hidden');
+        if (analyzeBtn) analyzeBtn.disabled = false;
+        analyzeLabel?.classList.remove('hidden');
+        analyzeIcon?.classList.remove('hidden');
+        analyzeLoader?.classList.add('hidden');
+    }
 
     function formatFileSize(bytes) {
         if (bytes < 1024) return `${bytes} B`;
@@ -1009,8 +1038,11 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         extractBtn.disabled = true;
         clearResumeError();
         if (resetResults) {
+            lastResumeId = null;
+            lastExtractedText = '';
             if (textPreview) textPreview.textContent = '';
             setResultView('empty');
+            resetAIAnalysis();
         }
     }
 
@@ -1153,6 +1185,10 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             if (metaChars) metaChars.textContent = Number(data.character_count ?? 0).toLocaleString();
             if (textPreview) textPreview.textContent = data.extracted_text || '';
 
+            lastResumeId = data.resume_id || null;
+            lastExtractedText = data.extracted_text || '';
+            resetAIAnalysis();
+
             setResultView('output');
             showToast('Resume text extracted successfully', 'success');
         } catch {
@@ -1174,6 +1210,249 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             showToast('Extracted text copied to clipboard', 'success', 2200);
         } catch {
             showToast('Unable to copy to clipboard in this browser', 'error', 2600);
+        }
+    });
+
+    // ── Phase 1B: Render Structured Candidate Profile ──
+    function renderCandidateProfile(candidate) {
+        const c = candidate || {};
+        const contact = c.contact || {};
+        const skills = c.technical_skills || {};
+
+        // Warnings
+        const warnings = Array.isArray(c.extraction_warnings) ? c.extraction_warnings : [];
+        if (aiWarningsBox && aiWarningsList) {
+            if (warnings.length) {
+                aiWarningsList.innerHTML = warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+                aiWarningsBox.classList.remove('hidden');
+            } else {
+                aiWarningsBox.classList.add('hidden');
+            }
+        }
+
+        // 1. Personal Information
+        const personalEl = document.getElementById('ai-personal-content');
+        if (personalEl) {
+            const rows = [
+                ['Name', c.candidate_name],
+                ['Email', contact.email],
+                ['Phone', contact.phone],
+                ['Location', contact.location],
+                ['LinkedIn', contact.linkedin],
+                ['GitHub', contact.github],
+                ['Portfolio', contact.portfolio]
+            ];
+            personalEl.innerHTML = `<div class="ai-kv-list">${rows.map(([label, val]) => `
+                <div class="ai-kv-row">
+                    <span class="ai-kv-label">${label}</span>
+                    <span class="ai-kv-val ${val ? '' : 'is-missing'}">${val ? escapeHtml(val) : 'Not specified'}</span>
+                </div>
+            `).join('')}</div>`;
+        }
+
+        // 2. Education
+        const eduEl = document.getElementById('ai-education-content');
+        if (eduEl) {
+            const eduList = Array.isArray(c.education) ? c.education : [];
+            eduEl.innerHTML = eduList.length
+                ? `<div class="ai-entry-list">${eduList.map(e => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(e.degree || 'Degree not specified')}${e.specialization ? ` · ${escapeHtml(e.specialization)}` : ''}</span>
+                            ${e.graduation_year ? `<span class="ai-entry-date">${escapeHtml(e.graduation_year)}</span>` : ''}
+                        </div>
+                        ${e.institution ? `<div class="ai-entry-sub">${escapeHtml(e.institution)}</div>` : ''}
+                        ${e.academic_qualifications ? `<div class="ai-entry-desc">${escapeHtml(e.academic_qualifications)}</div>` : ''}
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No education details found in resume.</p>`;
+        }
+
+        // 3. Technical Skills
+        const skillsEl = document.getElementById('ai-skills-content');
+        if (skillsEl) {
+            const groups = [
+                ['Programming Languages', skills.programming_languages, 'ai-chip-violet'],
+                ['Frameworks', skills.frameworks, 'ai-chip-blue'],
+                ['Databases', skills.databases, 'ai-chip-cyan'],
+                ['Cloud', skills.cloud, 'ai-chip-mint'],
+                ['AI / ML', skills.ai_ml, 'ai-chip-violet'],
+                ['Tools', skills.tools, ''],
+                ['Other Technical', skills.other, '']
+            ].filter(([, list]) => Array.isArray(list) && list.length > 0);
+
+            skillsEl.innerHTML = groups.length
+                ? `<div class="ai-skill-groups">${groups.map(([title, list, cls]) => `
+                    <div>
+                        <div class="ai-skill-group-title">${title}</div>
+                        <div class="ai-chip-wrap">${list.map(s => `<span class="ai-chip ${cls}">${escapeHtml(s)}</span>`).join('')}</div>
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No technical skills listed in resume.</p>`;
+        }
+
+        // 4. Professional Experience
+        const expPill = document.getElementById('ai-exp-years-pill');
+        if (expPill) {
+            expPill.textContent = c.experience_years !== null && c.experience_years !== undefined
+                ? `${c.experience_years} ${Number(c.experience_years) === 1 ? 'year' : 'years'}`
+                : 'Not specified';
+        }
+        const expEl = document.getElementById('ai-experience-content');
+        if (expEl) {
+            const workList = Array.isArray(c.work_experience) ? c.work_experience : [];
+            expEl.innerHTML = workList.length
+                ? `<div class="ai-entry-list">${workList.map(w => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(w.role || 'Role not specified')}</span>
+                            ${w.duration ? `<span class="ai-entry-date">${escapeHtml(w.duration)}</span>` : ''}
+                        </div>
+                        ${w.company ? `<div class="ai-entry-sub">${escapeHtml(w.company)}</div>` : ''}
+                        ${Array.isArray(w.responsibilities) && w.responsibilities.length
+                            ? `<ul class="ai-bullet-list">${w.responsibilities.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
+                            : ''}
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No professional full-time experience listed.</p>`;
+        }
+
+        // 5. Internships
+        const internEl = document.getElementById('ai-internships-content');
+        if (internEl) {
+            const interns = Array.isArray(c.internships) ? c.internships : [];
+            internEl.innerHTML = interns.length
+                ? `<div class="ai-entry-list">${interns.map(i => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(i.role || 'Intern')}</span>
+                            ${i.duration ? `<span class="ai-entry-date">${escapeHtml(i.duration)}</span>` : ''}
+                        </div>
+                        ${i.company ? `<div class="ai-entry-sub">${escapeHtml(i.company)}</div>` : ''}
+                        ${Array.isArray(i.responsibilities) && i.responsibilities.length
+                            ? `<ul class="ai-bullet-list">${i.responsibilities.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>`
+                            : ''}
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No internships listed in resume.</p>`;
+        }
+
+        // 6. Projects
+        const projEl = document.getElementById('ai-projects-content');
+        if (projEl) {
+            const projects = Array.isArray(c.projects) ? c.projects : [];
+            projEl.innerHTML = projects.length
+                ? `<div class="ai-entry-list">${projects.map(p => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(p.name || 'Untitled Project')}</span>
+                            ${p.duration ? `<span class="ai-entry-date">${escapeHtml(p.duration)}</span>` : ''}
+                        </div>
+                        ${p.description ? `<div class="ai-entry-desc">${escapeHtml(p.description)}</div>` : ''}
+                        ${Array.isArray(p.technologies) && p.technologies.length
+                            ? `<div class="ai-chip-wrap" style="margin-top:8px;">${p.technologies.map(t => `<span class="ai-chip ai-chip-blue">${escapeHtml(t)}</span>`).join('')}</div>`
+                            : ''}
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No projects listed in resume.</p>`;
+        }
+
+        // 7. Certifications
+        const certEl = document.getElementById('ai-certifications-content');
+        if (certEl) {
+            const certs = Array.isArray(c.certifications) ? c.certifications : [];
+            certEl.innerHTML = certs.length
+                ? `<div class="ai-entry-list">${certs.map(cert => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(cert.name || 'Certification')}</span>
+                            ${cert.date ? `<span class="ai-entry-date">${escapeHtml(cert.date)}</span>` : ''}
+                        </div>
+                        ${cert.issuer ? `<div class="ai-entry-sub">${escapeHtml(cert.issuer)}</div>` : ''}
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No certifications listed in resume.</p>`;
+        }
+
+        // 8. Achievements, Publications & Extracurriculars
+        const achEl = document.getElementById('ai-achievements-content');
+        if (achEl) {
+            const sections = [
+                ['Achievements', c.achievements],
+                ['Publications', c.publications],
+                ['Extracurricular Activities', c.extracurriculars]
+            ].filter(([, list]) => Array.isArray(list) && list.length > 0);
+
+            achEl.innerHTML = sections.length
+                ? sections.map(([label, list]) => `
+                    <div style="margin-bottom:10px;">
+                        <div class="ai-skill-group-title">${label}</div>
+                        <ul class="ai-bullet-list">${list.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+                    </div>
+                `).join('')
+                : `<p class="ai-empty-note">No achievements, publications, or extracurriculars listed.</p>`;
+        }
+    }
+
+    // Analyze Resume with AI -> POST /api/resume/analyze
+    analyzeBtn?.addEventListener('click', async () => {
+        if (isAnalyzing || (!lastResumeId && !lastExtractedText)) return;
+
+        isAnalyzing = true;
+        analyzeBtn.disabled = true;
+        analyzeLabel?.classList.add('hidden');
+        analyzeIcon?.classList.add('hidden');
+        analyzeLoader?.classList.remove('hidden');
+        aiErrorAlert?.classList.add('hidden');
+
+        aiSection?.classList.remove('hidden');
+        aiLoading?.classList.remove('hidden');
+        aiOutput?.classList.add('hidden');
+        aiSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        try {
+            const payload = lastResumeId
+                ? { resume_id: lastResumeId, resume_text: lastExtractedText }
+                : { resume_text: lastExtractedText };
+
+            const res = await fetch('/api/resume/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            let data = null;
+            try {
+                data = await res.json();
+            } catch {
+                data = { success: false, error: 'Unexpected server response during AI analysis.' };
+            }
+
+            if (!res.ok || !data.success || !data.candidate) {
+                const msg = data?.error || 'Unable to analyze resume with AI.';
+                if (aiErrorText) aiErrorText.textContent = msg;
+                aiErrorAlert?.classList.remove('hidden');
+                aiSection?.classList.add('hidden');
+                showToast(msg, 'error', 4200);
+                return;
+            }
+
+            renderCandidateProfile(data.candidate);
+            aiLoading?.classList.add('hidden');
+            aiOutput?.classList.remove('hidden');
+            showToast('AI candidate profile extracted', 'success');
+        } catch {
+            const msg = 'Could not reach the AI analysis endpoint. Check server status.';
+            if (aiErrorText) aiErrorText.textContent = msg;
+            aiErrorAlert?.classList.remove('hidden');
+            aiSection?.classList.add('hidden');
+            showToast(msg, 'error', 4200);
+        } finally {
+            isAnalyzing = false;
+            analyzeBtn.disabled = false;
+            analyzeLabel?.classList.remove('hidden');
+            analyzeIcon?.classList.remove('hidden');
+            analyzeLoader?.classList.add('hidden');
         }
     });
 })();

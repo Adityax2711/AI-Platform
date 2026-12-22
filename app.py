@@ -1,5 +1,7 @@
 import os
 import tempfile
+import time
+import uuid
 from flask import Flask, request, jsonify, render_template
 from werkzeug.utils import secure_filename
 import joblib
@@ -9,11 +11,30 @@ from services.resume_parser import (
     extract_resume_text,
     validate_pdf_signature,
 )
+from services.ai_extractor import (
+    AIExtractionError,
+    extract_candidate_information,
+)
 
 app = Flask(__name__)
 MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 # Allow slight multipart/form-data overhead above the 5 MB file cap
 app.config['MAX_CONTENT_LENGTH'] = MAX_RESUME_SIZE_BYTES + (256 * 1024)
+
+# Ephemeral in-memory cache for recently extracted resume text (no permanent disk storage)
+_EPHEMERAL_RESUME_CACHE = {}
+_CACHE_TTL_SECONDS = 900  # 15 minutes
+_CACHE_MAX_ITEMS = 20
+
+
+def _prune_resume_cache():
+    now = time.time()
+    expired = [k for k, v in _EPHEMERAL_RESUME_CACHE.items() if now - v['created_at'] > _CACHE_TTL_SECONDS]
+    for k in expired:
+        _EPHEMERAL_RESUME_CACHE.pop(k, None)
+    while len(_EPHEMERAL_RESUME_CACHE) > _CACHE_MAX_ITEMS:
+        oldest_key = min(_EPHEMERAL_RESUME_CACHE, key=lambda k: _EPHEMERAL_RESUME_CACHE[k]['created_at'])
+        _EPHEMERAL_RESUME_CACHE.pop(oldest_key, None)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -134,8 +155,16 @@ def upload_resume():
 
         result = extract_resume_text(temp_path)
 
+        _prune_resume_cache()
+        resume_id = uuid.uuid4().hex
+        _EPHEMERAL_RESUME_CACHE[resume_id] = {
+            'text': result['extracted_text'],
+            'created_at': time.time(),
+        }
+
         return jsonify({
             'success': True,
+            'resume_id': resume_id,
             'filename': safe_filename,
             'page_count': result['page_count'],
             'character_count': result['character_count'],
@@ -158,6 +187,51 @@ def upload_resume():
                 os.unlink(temp_path)
             except OSError:
                 pass
+
+
+@app.route('/api/resume/analyze', methods=['POST'])
+def analyze_resume():
+    """Extract structured, Pydantic-validated candidate info from resume text via Gemini."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid request payload. Expected JSON with resume_text or resume_id.'
+        }), 400
+
+    resume_text = None
+    resume_id = data.get('resume_id')
+    if isinstance(resume_id, str) and resume_id.strip():
+        _prune_resume_cache()
+        cached = _EPHEMERAL_RESUME_CACHE.get(resume_id.strip())
+        if cached:
+            resume_text = cached['text']
+
+    if resume_text is None and 'resume_text' in data:
+        resume_text = data.get('resume_text')
+
+    if resume_text is None:
+        return jsonify({
+            'success': False,
+            'error': 'No resume text provided. Please extract a PDF resume first.'
+        }), 400
+
+    try:
+        candidate_profile = extract_candidate_information(resume_text)
+        return jsonify({
+            'success': True,
+            'candidate': candidate_profile,
+        }), 200
+    except AIExtractionError as exc:
+        return jsonify({
+            'success': False,
+            'error': exc.message,
+        }), exc.status_code
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Unable to analyze resume at this time. Please try again.'
+        }), 500
 
 
 if __name__ == '__main__':
