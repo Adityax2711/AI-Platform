@@ -1,7 +1,11 @@
 """Configurable AI provider abstraction (Gemini primary + optional Groq backup).
 
-All API keys and model names are loaded strictly from environment variables.
-Never exposes provider credentials, raw stack traces, or private resume data.
+Uses:
+  - Primary: Official Google Gen AI Python SDK (google-genai)
+  - Optional Backup: Official Groq Python SDK (groq)
+
+All API keys and model names are loaded strictly from environment variables via
+python-dotenv. Never exposes provider credentials, stack traces, or private resume data.
 """
 
 import json
@@ -10,28 +14,41 @@ import re
 import time
 from typing import Any, Dict, Tuple, Type
 
-import httpx
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from groq import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    AuthenticationError,
+    Groq,
+    RateLimitError,
+)
 from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 DEFAULT_TIMEOUT_MS = 45_000
-GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
 class AIProviderError(Exception):
     """Safe, user-facing exception for AI provider and validation errors."""
 
-    def __init__(self, message: str, status_code: int = 502, provider: str = "gemini") -> None:
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 502,
+        provider: str = "gemini",
+        fallback_eligible: bool = False,
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.provider = provider
+        self.fallback_eligible = fallback_eligible
 
 
 def _strip_code_fences(raw_text: str) -> str:
@@ -48,6 +65,7 @@ def _parse_and_validate(raw_text: str, response_model: Type[BaseModel], provider
             "AI service returned an empty response. Please try again.",
             status_code=502,
             provider=provider,
+            fallback_eligible=True,
         )
 
     json_str = _strip_code_fences(raw_text)
@@ -58,6 +76,7 @@ def _parse_and_validate(raw_text: str, response_model: Type[BaseModel], provider
             "AI returned a malformed response that could not be parsed as JSON.",
             status_code=502,
             provider=provider,
+            fallback_eligible=False,
         )
 
     if not isinstance(parsed, dict):
@@ -65,6 +84,7 @@ def _parse_and_validate(raw_text: str, response_model: Type[BaseModel], provider
             "AI returned an unexpected data structure.",
             status_code=502,
             provider=provider,
+            fallback_eligible=False,
         )
 
     try:
@@ -74,6 +94,7 @@ def _parse_and_validate(raw_text: str, response_model: Type[BaseModel], provider
             "AI response failed structured schema validation.",
             status_code=502,
             provider=provider,
+            fallback_eligible=False,
         )
 
     return validated.model_dump()
@@ -100,6 +121,7 @@ def _call_gemini_raw(
             "AI extraction service is not configured on the server. Set GEMINI_API_KEY in environment variables and redeploy.",
             status_code=503,
             provider="gemini",
+            fallback_eligible=False,
         )
 
     model_name = (os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
@@ -130,6 +152,7 @@ def _call_gemini_raw(
                     "AI service returned an empty response. Please try again.",
                     status_code=502,
                     provider="gemini",
+                    fallback_eligible=True,
                 )
             return raw_output
         except AIProviderError:
@@ -137,12 +160,13 @@ def _call_gemini_raw(
         except Exception as exc:
             last_exc = exc
             err_str = str(exc).lower()
-            # Never retry authentication/configuration errors
-            if any(tok in err_str for tok in ("401", "403", "api key", "permission", "invalid argument")):
+            # Never retry or fall back on authentication / invalid API configuration errors
+            if any(tok in err_str for tok in ("401", "403", "api key", "api_key", "permission", "invalid argument", "unauthenticated")):
                 raise AIProviderError(
                     "AI service authentication or configuration failed. Please check server settings.",
                     status_code=503,
                     provider="gemini",
+                    fallback_eligible=False,
                 )
             if attempt < max_attempts:
                 time.sleep(1.2 * attempt)
@@ -155,22 +179,26 @@ def _call_gemini_raw(
             "AI analysis timed out. Your data has been preserved—please try again.",
             status_code=504,
             provider="gemini",
+            fallback_eligible=True,
         )
     if any(tok in err_str for tok in ("429", "rate", "quota", "resource_exhausted")):
         raise AIProviderError(
             "AI provider rate limit reached. Please wait a moment and try again.",
             status_code=429,
             provider="gemini",
+            fallback_eligible=True,
         )
     raise AIProviderError(
-        "AI service failed to process the request. Please try again.",
+        "AI service is temporarily unavailable. Please try again.",
         status_code=502,
         provider="gemini",
+        fallback_eligible=True,
     )
 
 
 def _is_groq_backup_enabled() -> bool:
-    """Groq backup is ONLY used if GROQ_API_KEY is explicitly configured and fallback is enabled."""
+    """Groq backup is ONLY enabled when GROQ_API_KEY is explicitly configured
+    and ENABLE_GROQ_BACKUP is not disabled."""
     load_dotenv()
     groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
     allow_flag = (os.getenv("ENABLE_GROQ_BACKUP", "true") or "true").strip().lower()
@@ -183,6 +211,7 @@ def _call_groq_raw(
     response_model: Type[BaseModel],
     temperature: float = 0.0,
 ) -> str:
+    """Call Groq via the official Groq Python SDK requesting strict JSON output."""
     load_dotenv()
     api_key = (os.getenv("GROQ_API_KEY") or "").strip()
     if not api_key:
@@ -190,79 +219,93 @@ def _call_groq_raw(
             "Backup AI provider is not configured.",
             status_code=503,
             provider="groq",
+            fallback_eligible=False,
         )
 
     model_name = (os.getenv("GROQ_MODEL") or DEFAULT_GROQ_MODEL).strip() or DEFAULT_GROQ_MODEL
     timeout_sec = _get_timeout_ms() / 1000.0
     schema_hint = json.dumps(response_model.model_json_schema())
 
-    payload = {
-        "model": model_name,
-        "temperature": temperature,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    f"{system_prompt}\n\n"
-                    f"Return strictly valid JSON conforming to this JSON Schema:\n{schema_hint}"
-                ),
-            },
-            {"role": "user", "content": user_prompt},
-        ],
-    }
+    client = Groq(api_key=api_key, timeout=timeout_sec, max_retries=1)
 
     try:
-        with httpx.Client(timeout=timeout_sec) as client:
-            resp = client.post(
-                GROQ_CHAT_COMPLETIONS_URL,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
+        completion = client.chat.completions.create(
+            model=model_name,
+            temperature=temperature,
+            response_format={"type": "json_object"},
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        f"{system_prompt}\n\n"
+                        f"Return strictly valid JSON conforming to this JSON Schema:\n{schema_hint}"
+                    ),
                 },
-                json=payload,
-            )
-    except httpx.TimeoutException:
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+    except APITimeoutError:
         raise AIProviderError(
             "Backup AI provider timed out. Please try again.",
             status_code=504,
             provider="groq",
         )
-    except Exception:
-        raise AIProviderError(
-            "Backup AI provider could not be reached.",
-            status_code=502,
-            provider="groq",
-        )
-
-    if resp.status_code == 429:
+    except RateLimitError:
         raise AIProviderError(
             "Backup AI provider rate limit reached. Please wait a moment and try again.",
             status_code=429,
             provider="groq",
         )
-    if resp.status_code in (401, 403):
+    except AuthenticationError:
         raise AIProviderError(
             "Backup AI provider authentication failed.",
             status_code=503,
             provider="groq",
         )
-    if resp.status_code >= 400:
+    except APIConnectionError:
+        raise AIProviderError(
+            "Backup AI provider could not be reached.",
+            status_code=502,
+            provider="groq",
+        )
+    except APIStatusError as exc:
+        code = getattr(exc, "status_code", 502) or 502
+        if code == 429:
+            raise AIProviderError(
+                "Backup AI provider rate limit reached.",
+                status_code=429,
+                provider="groq",
+            )
+        if code in (401, 403):
+            raise AIProviderError(
+                "Backup AI provider authentication failed.",
+                status_code=503,
+                provider="groq",
+            )
         raise AIProviderError(
             "Backup AI provider failed to process the request.",
             status_code=502,
             provider="groq",
         )
-
-    try:
-        body = resp.json()
-        return body["choices"][0]["message"]["content"]
     except Exception:
         raise AIProviderError(
-            "Backup AI provider returned an unexpected payload.",
+            "Backup AI provider encountered an unexpected error.",
             status_code=502,
             provider="groq",
         )
+
+    try:
+        content = completion.choices[0].message.content
+    except (AttributeError, IndexError, TypeError):
+        content = None
+
+    if not content or not isinstance(content, str):
+        raise AIProviderError(
+            "Backup AI provider returned an empty response.",
+            status_code=502,
+            provider="groq",
+        )
+    return content
 
 
 def generate_structured_json(
@@ -272,6 +315,11 @@ def generate_structured_json(
     temperature: float = 0.0,
 ) -> Tuple[Dict[str, Any], str]:
     """Generate and Pydantic-validate structured JSON using Gemini primary (optional Groq backup).
+
+    Groq is ONLY invoked if:
+      1. GROQ_API_KEY is explicitly configured in environment variables (and not disabled), AND
+      2. Gemini failed due to an eligible transient error, rate limit, timeout, or temporary unavailability
+         (never on authentication or invalid API configuration errors).
 
     Returns:
         (validated_dict, provider_name)
@@ -283,13 +331,24 @@ def generate_structured_json(
     except AIProviderError as exc:
         primary_error = exc
 
-    # Optional backup: only engage if explicitly configured via GROQ_API_KEY
-    # and primary failed with a transient/rate-limit/unavailable error.
-    if _is_groq_backup_enabled() and primary_error.status_code in (429, 502, 503, 504):
+    if primary_error.fallback_eligible and _is_groq_backup_enabled():
         try:
             raw_groq = _call_groq_raw(system_prompt, user_prompt, response_model, temperature=temperature)
             return _parse_and_validate(raw_groq, response_model, provider="groq"), "groq"
-        except AIProviderError:
-            pass
+        except AIProviderError as backup_error:
+            combined_status = (
+                429
+                if (primary_error.status_code == 429 and backup_error.status_code == 429)
+                else 504
+                if (primary_error.status_code == 504 and backup_error.status_code == 504)
+                else 503
+            )
+            raise AIProviderError(
+                "Both primary and backup AI providers are currently unavailable. "
+                "Your input has been preserved—please try again shortly.",
+                status_code=combined_status,
+                provider="groq",
+                fallback_eligible=False,
+            )
 
     raise primary_error
