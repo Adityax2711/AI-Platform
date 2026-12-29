@@ -962,7 +962,9 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     const metaChars       = document.getElementById('resume-meta-chars');
     const textPreview     = document.getElementById('resume-text-preview');
 
-    // Phase 1B AI Analysis elements
+    // Phase 1B / 2A–2D elements
+    const jdTitleInput    = document.getElementById('jd-job-title');
+    const jdDescInput     = document.getElementById('jd-description');
     const analyzeBtn      = document.getElementById('resume-analyze-btn');
     const analyzeLabel    = analyzeBtn?.querySelector('.analyze-btn-label');
     const analyzeIcon     = analyzeBtn?.querySelector('.analyze-btn-icon');
@@ -975,21 +977,86 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     const aiWarningsBox   = document.getElementById('ai-warnings-box');
     const aiWarningsList  = document.getElementById('ai-warnings-list');
 
+    // Phase 2A Match Dashboard elements
+    const matchPanel       = document.getElementById('match-analysis-panel');
+    const genImpBtn        = document.getElementById('generate-improvements-btn');
+    const openEditorBtn    = document.getElementById('open-editor-direct-btn');
+    const impErrorAlert    = document.getElementById('improvements-error-alert');
+    const impErrorText     = document.getElementById('improvements-error-text');
+
+    // Phase 2B Improvements elements
+    const impSection       = document.getElementById('improvements-section');
+    const impLoading       = document.getElementById('improvements-loading');
+    const impOutput        = document.getElementById('improvements-output');
+    const optAcceptAllBtn  = document.getElementById('opt-accept-all-btn');
+    const gotoBuilderBtn   = document.getElementById('goto-builder-btn');
+
+    // Phase 2C/2D Builder & PDF elements
+    const builderSection   = document.getElementById('resume-builder-section');
+    const editorContainer  = document.getElementById('resume-editor-container');
+    const livePreviewEl    = document.getElementById('live-resume-preview');
+    const templateBadge    = document.getElementById('preview-template-badge');
+    const builderRestoreBtn = document.getElementById('builder-restore-btn');
+    const pdfPreviewBtn    = document.getElementById('pdf-preview-btn');
+    const pdfDownloadBtn   = document.getElementById('pdf-download-btn');
+    const pdfRegenBtn      = document.getElementById('pdf-regenerate-btn');
+    const pdfBackEditBtn   = document.getElementById('pdf-back-edit-btn');
+    const pdfDrawer        = document.getElementById('pdf-preview-drawer');
+    const pdfIframe        = document.getElementById('pdf-preview-iframe');
+    const pdfErrorAlert    = document.getElementById('pdf-error-alert');
+    const pdfErrorText     = document.getElementById('pdf-error-text');
+
     if (!fileInput || !dropzone || !extractBtn) return;
 
     let selectedFile = null;
     let isExtracting = false;
     let isAnalyzing  = false;
+    let isImproving  = false;
+    let isGeneratingPdf = false;
     let lastResumeId = null;
     let lastExtractedText = '';
+    let originalCandidate = null;
+    let editableResume = null;
+    let currentJobAnalysis = null;
+    let currentMatchAnalysis = null;
+    let currentOptimization = null;
+    let suggestionDecisions = {};
+    let currentPdfBlobUrl = null;
+
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    function revokePdfUrl() {
+        if (currentPdfBlobUrl) {
+            URL.revokeObjectURL(currentPdfBlobUrl);
+            currentPdfBlobUrl = null;
+        }
+    }
 
     function resetAIAnalysis() {
         isAnalyzing = false;
+        isImproving = false;
+        originalCandidate = null;
+        editableResume = null;
+        currentJobAnalysis = null;
+        currentMatchAnalysis = null;
+        currentOptimization = null;
+        suggestionDecisions = {};
+        revokePdfUrl();
+
         aiErrorAlert?.classList.add('hidden');
         if (aiErrorText) aiErrorText.textContent = '';
+        impErrorAlert?.classList.add('hidden');
+        pdfErrorAlert?.classList.add('hidden');
         aiSection?.classList.add('hidden');
         aiLoading?.classList.add('hidden');
         aiOutput?.classList.add('hidden');
+        matchPanel?.classList.add('hidden');
+        impSection?.classList.add('hidden');
+        builderSection?.classList.add('hidden');
+        pdfDrawer?.classList.add('hidden');
+
         if (analyzeBtn) analyzeBtn.disabled = false;
         analyzeLabel?.classList.remove('hidden');
         analyzeIcon?.classList.remove('hidden');
@@ -1394,7 +1461,762 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         }
     }
 
-    // Analyze Resume with AI -> POST /api/resume/analyze
+    // ── Phase 2A: Render Explainable Job Match Dashboard ──
+    function renderMatchAnalysis(match, jobAnalysis) {
+        if (!matchPanel || !match) return;
+
+        const titleSub = document.getElementById('match-target-subtitle');
+        if (titleSub) {
+            titleSub.textContent = jobAnalysis?.job_title
+                ? `Explainable evidence alignment for: ${jobAnalysis.job_title}`
+                : 'Explainable evidence comparison against target job requirements';
+        }
+
+        const scoreEl = document.getElementById('match-score-num');
+        const bandEl  = document.getElementById('match-band-label');
+        const discEl  = document.getElementById('match-disclaimer');
+        if (scoreEl) scoreEl.textContent = `${match.explainable_match_score ?? 0}%`;
+        if (bandEl)  bandEl.textContent  = match.match_band || 'Alignment Summary';
+        if (discEl)  discEl.textContent  = match.disclaimer || '';
+
+        const critEl = document.getElementById('match-criteria-list');
+        if (critEl) {
+            const criteria = Array.isArray(match.criteria_breakdown) ? match.criteria_breakdown : [];
+            critEl.innerHTML = criteria.map(c => `
+                <div class="criteria-row">
+                    <div class="criteria-row-head">
+                        <span>${escapeHtml(c.criterion)} (${c.weight_pct}%)</span>
+                        <span>${c.score}%</span>
+                    </div>
+                    <div class="criteria-track"><div class="criteria-fill" style="width:${Math.min(100, Math.max(0, c.score))}%"></div></div>
+                    <span class="criteria-note">${escapeHtml(c.note)}</span>
+                </div>
+            `).join('');
+        }
+
+        const foundEl = document.getElementById('match-skills-found');
+        if (foundEl) {
+            const found = Array.isArray(match.relevant_skills_found) ? match.relevant_skills_found : [];
+            foundEl.innerHTML = found.length
+                ? `<div class="ai-chip-wrap">${found.map(s => `<span class="ai-chip ai-chip-mint">${escapeHtml(s)}</span>`).join('')}</div>`
+                : `<p class="ai-empty-note">No direct skill matches detected yet.</p>`;
+        }
+
+        const missingEl = document.getElementById('match-missing-skills');
+        if (missingEl) {
+            const gaps = Array.isArray(match.missing_skills) ? match.missing_skills : [];
+            const statusMap = {
+                absent: { label: 'Not in Resume', cls: 'gap-absent' },
+                not_clearly_demonstrated: { label: 'Not Clearly Demonstrated', cls: 'gap-partial' },
+                not_verifiable: { label: 'Not Verifiable from Text', cls: 'gap-unverif' }
+            };
+            missingEl.innerHTML = gaps.length
+                ? `<div class="gap-item-list">${gaps.map(g => {
+                    const meta = statusMap[g.status] || statusMap.absent;
+                    return `
+                        <div class="gap-item">
+                            <div class="gap-item-head">
+                                <span class="gap-skill-name">${escapeHtml(g.skill)}</span>
+                                <span class="gap-status-badge ${meta.cls}">${meta.label}</span>
+                            </div>
+                            <span class="gap-explanation">${escapeHtml(g.explanation)}</span>
+                        </div>
+                    `;
+                }).join('')}</div>`
+                : `<p class="ai-empty-note">No skill gaps flagged for the listed job requirements.</p>`;
+        }
+
+        const expRelEl = document.getElementById('match-exp-relevance');
+        if (expRelEl) expRelEl.textContent = match.experience_relevance || '';
+
+        const relProjEl = document.getElementById('match-relevant-projects');
+        if (relProjEl) {
+            const rps = Array.isArray(match.relevant_projects) ? match.relevant_projects : [];
+            relProjEl.innerHTML = rps.length
+                ? `<ul class="ai-bullet-list">${rps.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>`
+                : `<p class="ai-empty-note">No projects explicitly matched job keywords.</p>`;
+        }
+
+        const gapsNotesEl = document.getElementById('match-gaps-notes');
+        if (gapsNotesEl) {
+            const missingSecs = Array.isArray(match.missing_sections) ? match.missing_sections : [];
+            const weakDescs   = Array.isArray(match.weak_descriptions) ? match.weak_descriptions : [];
+            const combined = [
+                ...missingSecs.map(s => `Missing section: ${s}`),
+                ...weakDescs
+            ];
+            gapsNotesEl.innerHTML = combined.length
+                ? `<ul class="ai-bullet-list">${combined.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`
+                : `<p class="ai-empty-note">Core sections and descriptions look structurally complete.</p>`;
+        }
+
+        const kwEl = document.getElementById('match-keywords');
+        if (kwEl) {
+            const kws = Array.isArray(match.keyword_recommendations) ? match.keyword_recommendations : [];
+            kwEl.innerHTML = kws.length
+                ? `<div class="ai-skill-group-title">Keyword Recommendations (Only Add If True)</div><div class="ai-chip-wrap">${kws.map(k => `<span class="ai-chip ai-chip-cyan">${escapeHtml(k)}</span>`).join('')}</div>`
+                : '';
+        }
+
+        matchPanel.classList.remove('hidden');
+    }
+
+    // ── Phase 2C: Initialize Editable Resume State ──
+    function initEditableResumeFromCandidate(candidate, targetRole) {
+        const base = deepClone(candidate || {});
+        return {
+            template: 'modern',
+            candidate_name: base.candidate_name || '',
+            target_role: (targetRole || '').trim(),
+            professional_summary: '',
+            contact: {
+                email: base.contact?.email || '',
+                phone: base.contact?.phone || '',
+                location: base.contact?.location || '',
+                linkedin: base.contact?.linkedin || '',
+                github: base.contact?.github || '',
+                portfolio: base.contact?.portfolio || ''
+            },
+            technical_skills: {
+                programming_languages: base.technical_skills?.programming_languages || [],
+                frameworks: base.technical_skills?.frameworks || [],
+                databases: base.technical_skills?.databases || [],
+                cloud: base.technical_skills?.cloud || [],
+                ai_ml: base.technical_skills?.ai_ml || [],
+                tools: base.technical_skills?.tools || [],
+                other: base.technical_skills?.other || []
+            },
+            education: Array.isArray(base.education) ? base.education : [],
+            work_experience: Array.isArray(base.work_experience) ? base.work_experience : [],
+            internships: Array.isArray(base.internships) ? base.internships : [],
+            projects: Array.isArray(base.projects) ? base.projects : [],
+            certifications: Array.isArray(base.certifications) ? base.certifications : [],
+            achievements: Array.isArray(base.achievements) ? base.achievements : [],
+            publications: Array.isArray(base.publications) ? base.publications : [],
+            extracurriculars: Array.isArray(base.extracurriculars) ? base.extracurriculars : []
+        };
+    }
+
+    // ── Phase 2B: Apply / Revert AI Suggestion onto Editable Resume ──
+    function applySuggestionToResume(sug) {
+        if (!editableResume || !sug) return;
+        const sec = sug.section;
+        const idx = typeof sug.item_index === 'number' ? sug.item_index : 0;
+
+        if (sec === 'summary') {
+            editableResume.professional_summary = sug.improved_content;
+        } else if (sec === 'projects' && editableResume.projects[idx]) {
+            editableResume.projects[idx].description = sug.improved_content;
+        } else if (sec === 'work_experience' && editableResume.work_experience[idx]) {
+            editableResume.work_experience[idx].responsibilities = sug.improved_content
+                .split(/\n|•|- /).map(s => s.trim()).filter(Boolean);
+        } else if (sec === 'internships' && editableResume.internships[idx]) {
+            editableResume.internships[idx].responsibilities = sug.improved_content
+                .split(/\n|•|- /).map(s => s.trim()).filter(Boolean);
+        } else if (sec === 'skills' && currentOptimization?.organized_skills) {
+            editableResume.technical_skills = deepClone(currentOptimization.organized_skills);
+        } else if (sec === 'achievements') {
+            const lines = sug.improved_content.split(/\n|;/).map(s => s.trim()).filter(Boolean);
+            if (lines.length) editableResume.achievements = lines;
+        }
+    }
+
+    function revertSuggestionInResume(sug) {
+        if (!editableResume || !originalCandidate || !sug) return;
+        const sec = sug.section;
+        const idx = typeof sug.item_index === 'number' ? sug.item_index : 0;
+
+        if (sec === 'summary') {
+            editableResume.professional_summary = '';
+        } else if (sec === 'projects' && originalCandidate.projects?.[idx] && editableResume.projects[idx]) {
+            editableResume.projects[idx].description = originalCandidate.projects[idx].description || '';
+        } else if (sec === 'work_experience' && originalCandidate.work_experience?.[idx] && editableResume.work_experience[idx]) {
+            editableResume.work_experience[idx].responsibilities = deepClone(originalCandidate.work_experience[idx].responsibilities || []);
+        } else if (sec === 'internships' && originalCandidate.internships?.[idx] && editableResume.internships[idx]) {
+            editableResume.internships[idx].responsibilities = deepClone(originalCandidate.internships[idx].responsibilities || []);
+        } else if (sec === 'skills' && originalCandidate.technical_skills) {
+            editableResume.technical_skills = deepClone(originalCandidate.technical_skills);
+        } else if (sec === 'achievements') {
+            editableResume.achievements = deepClone(originalCandidate.achievements || []);
+        }
+    }
+
+    function renderOptimizationResults(opt) {
+        if (!impOutput || !opt) return;
+
+        const learnBox = document.getElementById('opt-skills-to-learn-box');
+        const learnWrap = document.getElementById('opt-skills-to-learn');
+        const skillsToLearn = Array.isArray(opt.skills_to_learn) ? opt.skills_to_learn : [];
+        if (learnBox && learnWrap) {
+            if (skillsToLearn.length) {
+                learnWrap.innerHTML = skillsToLearn.map(s => `<span class="ai-chip ai-chip-cyan">${escapeHtml(s)}</span>`).join('');
+                learnBox.classList.remove('hidden');
+            } else {
+                learnBox.classList.add('hidden');
+            }
+        }
+
+        const listEl = document.getElementById('opt-suggestions-list');
+        const suggestions = Array.isArray(opt.suggestions) ? opt.suggestions : [];
+
+        // If improved_summary exists and isn't already represented as a summary suggestion, prepend one
+        const allSuggestions = [...suggestions];
+        if (opt.improved_summary && !allSuggestions.some(s => s.section === 'summary')) {
+            allSuggestions.unshift({
+                id: 'sug_summary_auto',
+                section: 'summary',
+                item_index: null,
+                field: 'professional_summary',
+                original_content: 'No tailored summary present',
+                improved_content: opt.improved_summary,
+                reason: 'Adds a concise, role-aligned summary built strictly from your verified resume details.',
+                supporting_evidence: 'Candidate education, skills, and project/work profile.',
+                requires_confirmation: false
+            });
+        }
+        currentOptimization._renderedSuggestions = allSuggestions;
+
+        if (listEl) {
+            listEl.innerHTML = allSuggestions.length
+                ? allSuggestions.map(s => {
+                    const state = suggestionDecisions[s.id] || 'pending';
+                    return `
+                        <div class="suggestion-card state-${state}" data-sug-id="${escapeHtml(s.id)}">
+                            <div class="suggestion-head">
+                                <div class="suggestion-badges">
+                                    <span class="soft-tag tag-violet">${escapeHtml(s.section.replace('_', ' '))}</span>
+                                    ${s.requires_confirmation ? `<span class="confirm-tag">Requires Candidate Confirmation</span>` : `<span class="soft-tag tag-mint">Grounded Polish</span>`}
+                                    ${state === 'accepted' ? `<span class="soft-tag tag-mint">Accepted</span>` : ''}
+                                    ${state === 'rejected' ? `<span class="soft-tag tag-pink">Rejected</span>` : ''}
+                                </div>
+                                <div class="suggestion-actions">
+                                    <button type="button" class="btn-soft-sm" data-sug-action="accept" data-sug-id="${escapeHtml(s.id)}">Accept</button>
+                                    <button type="button" class="btn-ghost-sm" data-sug-action="reject" data-sug-id="${escapeHtml(s.id)}">Reject</button>
+                                    <button type="button" class="text-action-btn" data-sug-action="restore" data-sug-id="${escapeHtml(s.id)}">Restore Original</button>
+                                </div>
+                            </div>
+                            <div class="suggestion-diff-grid">
+                                <div class="diff-box">
+                                    <span class="diff-label">Original Content</span>
+                                    ${escapeHtml(s.original_content || 'Not present')}
+                                </div>
+                                <div class="diff-box diff-box-improved">
+                                    <span class="diff-label">Improved Suggestion</span>
+                                    ${escapeHtml(s.improved_content)}
+                                </div>
+                            </div>
+                            <div class="suggestion-meta">
+                                <div><strong>Reason:</strong> ${escapeHtml(s.reason)}</div>
+                                <div><strong>Supporting Evidence:</strong> ${escapeHtml(s.supporting_evidence)}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')
+                : `<p class="ai-empty-note">No specific rewrite suggestions were needed.</p>`;
+        }
+    }
+
+    // Event delegation for Accept / Reject / Restore on Suggestion Cards
+    document.getElementById('opt-suggestions-list')?.addEventListener('click', e => {
+        const btn = e.target.closest('[data-sug-action]');
+        if (!btn || !currentOptimization?._renderedSuggestions) return;
+        const id = btn.dataset.sugId;
+        const action = btn.dataset.sugAction;
+        const sug = currentOptimization._renderedSuggestions.find(s => s.id === id);
+        if (!sug) return;
+
+        if (action === 'accept') {
+            suggestionDecisions[id] = 'accepted';
+            applySuggestionToResume(sug);
+            showToast('Suggestion accepted into Editable Resume', 'success', 2000);
+        } else if (action === 'reject') {
+            suggestionDecisions[id] = 'rejected';
+            revertSuggestionInResume(sug);
+            showToast('Suggestion rejected', 'info', 1800);
+        } else if (action === 'restore') {
+            suggestionDecisions[id] = 'pending';
+            revertSuggestionInResume(sug);
+            showToast('Original content restored', 'info', 1800);
+        }
+
+        renderOptimizationResults(currentOptimization);
+        openBuilderSection(false);
+    });
+
+    optAcceptAllBtn?.addEventListener('click', () => {
+        const list = currentOptimization?._renderedSuggestions || [];
+        list.forEach(s => {
+            suggestionDecisions[s.id] = 'accepted';
+            applySuggestionToResume(s);
+        });
+        renderOptimizationResults(currentOptimization);
+        openBuilderSection(false);
+        showToast('All suggestions applied to Editable Resume', 'success', 2200);
+    });
+
+    // ── Phase 2C: Interactive Editable Resume Builder & Live Preview ──
+    function parseCsvList(str) {
+        return String(str || '').split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    function renderLivePreview() {
+        if (!livePreviewEl || !editableResume) return;
+        const r = editableResume;
+        const tpl = r.template || 'modern';
+        const labels = {
+            modern: 'Modern Professional',
+            minimal_ats: 'Minimal ATS-Friendly',
+            technical: 'Technical Developer'
+        };
+
+        livePreviewEl.className = `resume-paper-sheet tpl-${tpl}`;
+        if (templateBadge) templateBadge.textContent = labels[tpl] || 'Modern Professional';
+
+        const contactBits = [r.contact.email, r.contact.phone, r.contact.location, r.contact.linkedin, r.contact.github, r.contact.portfolio].filter(Boolean);
+
+        const skillsHtml = (() => {
+            const groups = [
+                ['Languages', r.technical_skills.programming_languages],
+                ['Frameworks', r.technical_skills.frameworks],
+                ['Databases', r.technical_skills.databases],
+                ['Cloud', r.technical_skills.cloud],
+                ['AI / ML', r.technical_skills.ai_ml],
+                ['Tools', r.technical_skills.tools],
+                ['Other', r.technical_skills.other]
+            ].filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+            if (!groups.length) return '';
+            return `<div class="paper-sec-title">Technical Skills</div>` +
+                groups.map(([k, arr]) => `<div><strong>${k}:</strong> ${arr.map(escapeHtml).join(', ')}</div>`).join('');
+        })();
+
+        const workHtml = r.work_experience.length
+            ? `<div class="paper-sec-title">Professional Experience</div>` + r.work_experience.map(w => `
+                <div style="margin-bottom:6px;">
+                    <div class="paper-row-head"><span>${escapeHtml(w.role || 'Role')}${w.company ? ` — ${escapeHtml(w.company)}` : ''}</span><span class="paper-date">${escapeHtml(w.duration || '')}</span></div>
+                    ${(w.responsibilities || []).length ? `<ul class="paper-ul">${w.responsibilities.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+                </div>
+            `).join('')
+            : '';
+
+        const internHtml = r.internships.length
+            ? `<div class="paper-sec-title">Internships</div>` + r.internships.map(i => `
+                <div style="margin-bottom:6px;">
+                    <div class="paper-row-head"><span>${escapeHtml(i.role || 'Intern')}${i.company ? ` — ${escapeHtml(i.company)}` : ''}</span><span class="paper-date">${escapeHtml(i.duration || '')}</span></div>
+                    ${(i.responsibilities || []).length ? `<ul class="paper-ul">${i.responsibilities.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+                </div>
+            `).join('')
+            : '';
+
+        const projHtml = r.projects.length
+            ? `<div class="paper-sec-title">Projects</div>` + r.projects.map(p => `
+                <div style="margin-bottom:6px;">
+                    <div class="paper-row-head"><span>${escapeHtml(p.name || 'Project')}</span><span class="paper-date">${escapeHtml(p.duration || '')}</span></div>
+                    ${(p.technologies || []).length ? `<div class="paper-sub">Technologies: ${p.technologies.map(escapeHtml).join(', ')}</div>` : ''}
+                    ${p.description ? `<div>${escapeHtml(p.description)}</div>` : ''}
+                </div>
+            `).join('')
+            : '';
+
+        const eduHtml = r.education.length
+            ? `<div class="paper-sec-title">Education</div>` + r.education.map(e => `
+                <div style="margin-bottom:5px;">
+                    <div class="paper-row-head"><span>${escapeHtml(e.degree || 'Degree')}${e.specialization ? ` in ${escapeHtml(e.specialization)}` : ''}</span><span class="paper-date">${escapeHtml(e.graduation_year || '')}</span></div>
+                    <div class="paper-sub">${[e.institution, e.academic_qualifications].filter(Boolean).map(escapeHtml).join(' | ')}</div>
+                </div>
+            `).join('')
+            : '';
+
+        const certHtml = r.certifications.length
+            ? `<div class="paper-sec-title">Certifications</div>` + r.certifications.map(c => `
+                <div class="paper-row-head"><span>${escapeHtml(c.name || 'Certification')}${c.issuer ? ` — ${escapeHtml(c.issuer)}` : ''}</span><span class="paper-date">${escapeHtml(c.date || '')}</span></div>
+            `).join('')
+            : '';
+
+        const achHtml = r.achievements.length
+            ? `<div class="paper-sec-title">Achievements</div><ul class="paper-ul">${r.achievements.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>`
+            : '';
+
+        const orderedBody = tpl === 'technical'
+            ? `${skillsHtml}${workHtml}${internHtml}${projHtml}${eduHtml}${certHtml}${achHtml}`
+            : `${workHtml}${internHtml}${projHtml}${skillsHtml}${eduHtml}${certHtml}${achHtml}`;
+
+        livePreviewEl.innerHTML = `
+            <div class="paper-header">
+                <div class="paper-name">${escapeHtml(r.candidate_name || 'Candidate Name')}</div>
+                ${r.target_role ? `<div class="paper-role">${escapeHtml(r.target_role)}</div>` : ''}
+                ${contactBits.length ? `<div class="paper-contact">${contactBits.map(escapeHtml).join('  |  ')}</div>` : ''}
+            </div>
+            ${r.professional_summary ? `<div class="paper-sec-title">Professional Summary</div><div>${escapeHtml(r.professional_summary)}</div>` : ''}
+            ${orderedBody}
+        `;
+    }
+
+    function renderEditor() {
+        if (!editorContainer || !editableResume) return;
+        const r = editableResume;
+
+        const skillRow = (key, label) => `
+            <div class="field-group">
+                <label>${label} (comma-separated)</label>
+                <input type="text" class="text-input" data-edit-skill="${key}" value="${escapeHtml((r.technical_skills[key] || []).join(', '))}">
+            </div>
+        `;
+
+        editorContainer.innerHTML = `
+            <div class="editor-block">
+                <div class="editor-block-head"><h4>Personal &amp; Contact</h4></div>
+                <div class="editor-grid-2">
+                    <div class="field-group"><label>Full Name</label><input type="text" class="text-input" data-edit-root="candidate_name" value="${escapeHtml(r.candidate_name)}"></div>
+                    <div class="field-group"><label>Target Role</label><input type="text" class="text-input" data-edit-root="target_role" value="${escapeHtml(r.target_role)}"></div>
+                    <div class="field-group"><label>Email</label><input type="text" class="text-input" data-edit-contact="email" value="${escapeHtml(r.contact.email)}"></div>
+                    <div class="field-group"><label>Phone</label><input type="text" class="text-input" data-edit-contact="phone" value="${escapeHtml(r.contact.phone)}"></div>
+                    <div class="field-group"><label>Location</label><input type="text" class="text-input" data-edit-contact="location" value="${escapeHtml(r.contact.location)}"></div>
+                    <div class="field-group"><label>LinkedIn</label><input type="text" class="text-input" data-edit-contact="linkedin" value="${escapeHtml(r.contact.linkedin)}"></div>
+                    <div class="field-group"><label>GitHub</label><input type="text" class="text-input" data-edit-contact="github" value="${escapeHtml(r.contact.github)}"></div>
+                    <div class="field-group"><label>Portfolio</label><input type="text" class="text-input" data-edit-contact="portfolio" value="${escapeHtml(r.contact.portfolio)}"></div>
+                </div>
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head"><h4>Professional Summary</h4></div>
+                <textarea class="textarea-input" rows="3" data-edit-root="professional_summary" placeholder="Write a concise, factual summary...">${escapeHtml(r.professional_summary)}</textarea>
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head"><h4>Technical Skills</h4></div>
+                <div class="editor-grid-2">
+                    ${skillRow('programming_languages', 'Programming Languages')}
+                    ${skillRow('frameworks', 'Frameworks')}
+                    ${skillRow('databases', 'Databases')}
+                    ${skillRow('cloud', 'Cloud & DevOps')}
+                    ${skillRow('ai_ml', 'AI / ML')}
+                    ${skillRow('tools', 'Tools')}
+                </div>
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head">
+                    <h4>Professional Experience</h4>
+                    <button type="button" class="text-action-btn primary-text" data-add-item="work_experience">+ Add Role</button>
+                </div>
+                ${r.work_experience.map((w, i) => `
+                    <div class="editor-subcard">
+                        <div class="editor-subcard-top"><span>Role #${i + 1}</span><button type="button" class="text-action-btn danger-hover" data-remove-item="work_experience" data-index="${i}">Remove</button></div>
+                        <div class="editor-grid-2">
+                            <input type="text" class="text-input" placeholder="Job Title" data-edit-list="work_experience" data-index="${i}" data-field="role" value="${escapeHtml(w.role || '')}">
+                            <input type="text" class="text-input" placeholder="Company" data-edit-list="work_experience" data-index="${i}" data-field="company" value="${escapeHtml(w.company || '')}">
+                        </div>
+                        <input type="text" class="text-input" placeholder="Duration (e.g. Jul 2022 - Present)" data-edit-list="work_experience" data-index="${i}" data-field="duration" value="${escapeHtml(w.duration || '')}">
+                        <textarea class="textarea-input" rows="3" placeholder="Responsibilities (one bullet per line)" data-edit-list="work_experience" data-index="${i}" data-field="responsibilities">${escapeHtml((w.responsibilities || []).join('\n'))}</textarea>
+                    </div>
+                `).join('') || `<p class="ai-empty-note">No full-time roles added.</p>`}
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head">
+                    <h4>Internships</h4>
+                    <button type="button" class="text-action-btn primary-text" data-add-item="internships">+ Add Internship</button>
+                </div>
+                ${r.internships.map((w, i) => `
+                    <div class="editor-subcard">
+                        <div class="editor-subcard-top"><span>Internship #${i + 1}</span><button type="button" class="text-action-btn danger-hover" data-remove-item="internships" data-index="${i}">Remove</button></div>
+                        <div class="editor-grid-2">
+                            <input type="text" class="text-input" placeholder="Role" data-edit-list="internships" data-index="${i}" data-field="role" value="${escapeHtml(w.role || '')}">
+                            <input type="text" class="text-input" placeholder="Company" data-edit-list="internships" data-index="${i}" data-field="company" value="${escapeHtml(w.company || '')}">
+                        </div>
+                        <input type="text" class="text-input" placeholder="Duration" data-edit-list="internships" data-index="${i}" data-field="duration" value="${escapeHtml(w.duration || '')}">
+                        <textarea class="textarea-input" rows="2" placeholder="Responsibilities (one bullet per line)" data-edit-list="internships" data-index="${i}" data-field="responsibilities">${escapeHtml((w.responsibilities || []).join('\n'))}</textarea>
+                    </div>
+                `).join('') || `<p class="ai-empty-note">No internships added.</p>`}
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head">
+                    <h4>Projects</h4>
+                    <button type="button" class="text-action-btn primary-text" data-add-item="projects">+ Add Project</button>
+                </div>
+                ${r.projects.map((p, i) => `
+                    <div class="editor-subcard">
+                        <div class="editor-subcard-top"><span>Project #${i + 1}</span><button type="button" class="text-action-btn danger-hover" data-remove-item="projects" data-index="${i}">Remove</button></div>
+                        <div class="editor-grid-2">
+                            <input type="text" class="text-input" placeholder="Project Name" data-edit-list="projects" data-index="${i}" data-field="name" value="${escapeHtml(p.name || '')}">
+                            <input type="text" class="text-input" placeholder="Duration" data-edit-list="projects" data-index="${i}" data-field="duration" value="${escapeHtml(p.duration || '')}">
+                        </div>
+                        <input type="text" class="text-input" placeholder="Technologies (comma-separated)" data-edit-list="projects" data-index="${i}" data-field="technologies" value="${escapeHtml((p.technologies || []).join(', '))}">
+                        <textarea class="textarea-input" rows="2" placeholder="Project Description" data-edit-list="projects" data-index="${i}" data-field="description">${escapeHtml(p.description || '')}</textarea>
+                    </div>
+                `).join('') || `<p class="ai-empty-note">No projects added.</p>`}
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head">
+                    <h4>Education</h4>
+                    <button type="button" class="text-action-btn primary-text" data-add-item="education">+ Add Education</button>
+                </div>
+                ${r.education.map((e, i) => `
+                    <div class="editor-subcard">
+                        <div class="editor-subcard-top"><span>Education #${i + 1}</span><button type="button" class="text-action-btn danger-hover" data-remove-item="education" data-index="${i}">Remove</button></div>
+                        <div class="editor-grid-2">
+                            <input type="text" class="text-input" placeholder="Degree" data-edit-list="education" data-index="${i}" data-field="degree" value="${escapeHtml(e.degree || '')}">
+                            <input type="text" class="text-input" placeholder="Specialization" data-edit-list="education" data-index="${i}" data-field="specialization" value="${escapeHtml(e.specialization || '')}">
+                            <input type="text" class="text-input" placeholder="Institution" data-edit-list="education" data-index="${i}" data-field="institution" value="${escapeHtml(e.institution || '')}">
+                            <input type="text" class="text-input" placeholder="Graduation Year" data-edit-list="education" data-index="${i}" data-field="graduation_year" value="${escapeHtml(e.graduation_year || '')}">
+                        </div>
+                    </div>
+                `).join('') || `<p class="ai-empty-note">No education entries added.</p>`}
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head">
+                    <h4>Certifications</h4>
+                    <button type="button" class="text-action-btn primary-text" data-add-item="certifications">+ Add Certification</button>
+                </div>
+                ${r.certifications.map((c, i) => `
+                    <div class="editor-subcard">
+                        <div class="editor-subcard-top"><span>Certification #${i + 1}</span><button type="button" class="text-action-btn danger-hover" data-remove-item="certifications" data-index="${i}">Remove</button></div>
+                        <div class="editor-grid-2">
+                            <input type="text" class="text-input" placeholder="Certification Name" data-edit-list="certifications" data-index="${i}" data-field="name" value="${escapeHtml(c.name || '')}">
+                            <input type="text" class="text-input" placeholder="Issuer" data-edit-list="certifications" data-index="${i}" data-field="issuer" value="${escapeHtml(c.issuer || '')}">
+                        </div>
+                        <input type="text" class="text-input" placeholder="Date" data-edit-list="certifications" data-index="${i}" data-field="date" value="${escapeHtml(c.date || '')}">
+                    </div>
+                `).join('') || `<p class="ai-empty-note">No certifications added.</p>`}
+            </div>
+
+            <div class="editor-block">
+                <div class="editor-block-head"><h4>Achievements (one per line)</h4></div>
+                <textarea class="textarea-input" rows="3" data-edit-lines="achievements" placeholder="List achievements, one per line...">${escapeHtml((r.achievements || []).join('\n'))}</textarea>
+            </div>
+        `;
+    }
+
+    function openBuilderSection(shouldScroll = true) {
+        if (!editableResume && originalCandidate) {
+            editableResume = initEditableResumeFromCandidate(originalCandidate, jdTitleInput?.value || currentJobAnalysis?.job_title || '');
+        }
+        if (!editableResume) return;
+        builderSection?.classList.remove('hidden');
+        renderEditor();
+        renderLivePreview();
+        if (shouldScroll) builderSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Live Editor Input Delegation
+    editorContainer?.addEventListener('input', e => {
+        if (!editableResume) return;
+        const t = e.target;
+        if (t.dataset.editRoot) {
+            editableResume[t.dataset.editRoot] = t.value;
+        } else if (t.dataset.editContact) {
+            editableResume.contact[t.dataset.editContact] = t.value;
+        } else if (t.dataset.editSkill) {
+            editableResume.technical_skills[t.dataset.editSkill] = parseCsvList(t.value);
+        } else if (t.dataset.editLines) {
+            editableResume[t.dataset.editLines] = t.value.split('\n').map(s => s.trim()).filter(Boolean);
+        } else if (t.dataset.editList) {
+            const listKey = t.dataset.editList;
+            const idx = Number(t.dataset.index);
+            const field = t.dataset.field;
+            const item = editableResume[listKey]?.[idx];
+            if (item) {
+                if (field === 'responsibilities') {
+                    item[field] = t.value.split('\n').map(s => s.trim()).filter(Boolean);
+                } else if (field === 'technologies') {
+                    item[field] = parseCsvList(t.value);
+                } else {
+                    item[field] = t.value;
+                }
+            }
+        }
+        renderLivePreview();
+    });
+
+    editorContainer?.addEventListener('click', e => {
+        if (!editableResume) return;
+        const addBtn = e.target.closest('[data-add-item]');
+        if (addBtn) {
+            const key = addBtn.dataset.addItem;
+            const defaults = {
+                work_experience: { role: '', company: '', duration: '', responsibilities: [] },
+                internships: { role: '', company: '', duration: '', responsibilities: [] },
+                projects: { name: '', duration: '', technologies: [], description: '' },
+                education: { degree: '', specialization: '', institution: '', graduation_year: '' },
+                certifications: { name: '', issuer: '', date: '' }
+            };
+            editableResume[key].push(defaults[key]);
+            renderEditor();
+            renderLivePreview();
+            return;
+        }
+        const remBtn = e.target.closest('[data-remove-item]');
+        if (remBtn) {
+            const key = remBtn.dataset.removeItem;
+            const idx = Number(remBtn.dataset.index);
+            editableResume[key].splice(idx, 1);
+            renderEditor();
+            renderLivePreview();
+        }
+    });
+
+    // Template Switcher
+    document.querySelectorAll('.template-pill[data-template]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (!editableResume) return;
+            editableResume.template = btn.dataset.template;
+            document.querySelectorAll('.template-pill[data-template]').forEach(b =>
+                b.classList.toggle('active', b === btn)
+            );
+            renderLivePreview();
+        });
+    });
+
+    builderRestoreBtn?.addEventListener('click', () => {
+        if (!originalCandidate) return;
+        editableResume = initEditableResumeFromCandidate(originalCandidate, jdTitleInput?.value || currentJobAnalysis?.job_title || '');
+        suggestionDecisions = {};
+        if (currentOptimization) renderOptimizationResults(currentOptimization);
+        renderEditor();
+        renderLivePreview();
+        showToast('Restored original extracted resume', 'info', 2000);
+    });
+
+    openEditorBtn?.addEventListener('click', () => openBuilderSection(true));
+    gotoBuilderBtn?.addEventListener('click', () => openBuilderSection(true));
+
+    // ── Phase 2D: Generate / Preview / Download PDF via ReportLab ──
+    async function requestGeneratedPdf(mode) {
+        if (!editableResume || isGeneratingPdf) return;
+        isGeneratingPdf = true;
+        pdfErrorAlert?.classList.add('hidden');
+        if (pdfDownloadBtn) pdfDownloadBtn.disabled = true;
+        if (pdfPreviewBtn)  pdfPreviewBtn.disabled  = true;
+        pdfDownloadBtn?.querySelector('.pdf-btn-label')?.classList.toggle('hidden', mode === 'download');
+        pdfDownloadBtn?.querySelector('.pdf-btn-loader')?.classList.toggle('hidden', mode !== 'download');
+
+        try {
+            const res = await fetch('/api/resume/generate-pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    resume: editableResume,
+                    template: editableResume.template || 'modern',
+                    mode
+                })
+            });
+
+            if (!res.ok) {
+                let errMsg = 'Unable to generate PDF resume.';
+                try {
+                    const errJson = await res.json();
+                    if (errJson?.error) errMsg = errJson.error;
+                } catch {}
+                if (pdfErrorText) pdfErrorText.textContent = errMsg;
+                pdfErrorAlert?.classList.remove('hidden');
+                showToast(errMsg, 'error', 4000);
+                return;
+            }
+
+            const blob = await res.blob();
+            revokePdfUrl();
+            currentPdfBlobUrl = URL.createObjectURL(blob);
+
+            if (mode === 'preview') {
+                if (pdfIframe) pdfIframe.src = currentPdfBlobUrl;
+                pdfDrawer?.classList.remove('hidden');
+                pdfDrawer?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                showToast('PDF preview generated', 'success', 2200);
+            } else {
+                const a = document.createElement('a');
+                const safeName = (editableResume.candidate_name || 'optimized_resume').replace(/[^a-z0-9_-]+/gi, '_');
+                a.href = currentPdfBlobUrl;
+                a.download = `${safeName}_${editableResume.template || 'modern'}_resume.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                showToast('PDF resume downloaded', 'success', 2400);
+            }
+        } catch {
+            const msg = 'Could not reach the PDF generation endpoint.';
+            if (pdfErrorText) pdfErrorText.textContent = msg;
+            pdfErrorAlert?.classList.remove('hidden');
+            showToast(msg, 'error', 4000);
+        } finally {
+            isGeneratingPdf = false;
+            if (pdfDownloadBtn) pdfDownloadBtn.disabled = false;
+            if (pdfPreviewBtn)  pdfPreviewBtn.disabled  = false;
+            pdfDownloadBtn?.querySelector('.pdf-btn-label')?.classList.remove('hidden');
+            pdfDownloadBtn?.querySelector('.pdf-btn-loader')?.classList.add('hidden');
+        }
+    }
+
+    pdfPreviewBtn?.addEventListener('click', () => requestGeneratedPdf('preview'));
+    pdfRegenBtn?.addEventListener('click', () => requestGeneratedPdf('preview'));
+    pdfDownloadBtn?.addEventListener('click', () => requestGeneratedPdf('download'));
+    pdfBackEditBtn?.addEventListener('click', () => {
+        pdfDrawer?.classList.add('hidden');
+        editorContainer?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    // ── Phase 2B: Improve Resume with AI -> POST /api/resume/improve ──
+    genImpBtn?.addEventListener('click', async () => {
+        if (isImproving || !originalCandidate || !currentJobAnalysis) return;
+        isImproving = true;
+        genImpBtn.disabled = true;
+        genImpBtn.querySelector('.imp-btn-label')?.classList.add('hidden');
+        genImpBtn.querySelector('.imp-btn-loader')?.classList.remove('hidden');
+        impErrorAlert?.classList.add('hidden');
+
+        impSection?.classList.remove('hidden');
+        impLoading?.classList.remove('hidden');
+        impOutput?.classList.add('hidden');
+        impSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        try {
+            const res = await fetch('/api/resume/improve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    candidate: originalCandidate,
+                    job_analysis: currentJobAnalysis,
+                    match_analysis: currentMatchAnalysis || {},
+                    resume_text: lastExtractedText,
+                    resume_id: lastResumeId
+                })
+            });
+
+            let data = null;
+            try { data = await res.json(); } catch { data = { success: false, error: 'Unexpected AI response.' }; }
+
+            if (!res.ok || !data.success || !data.optimization) {
+                const msg = data?.error || 'Unable to generate resume improvements.';
+                if (impErrorText) impErrorText.textContent = msg;
+                impErrorAlert?.classList.remove('hidden');
+                impSection?.classList.add('hidden');
+                showToast(msg, 'error', 4200);
+                return;
+            }
+
+            currentOptimization = data.optimization;
+            suggestionDecisions = {};
+            renderOptimizationResults(currentOptimization);
+            impLoading?.classList.add('hidden');
+            impOutput?.classList.remove('hidden');
+            showToast('AI improvement suggestions ready for review', 'success');
+        } catch {
+            const msg = 'Could not reach the resume improvement endpoint.';
+            if (impErrorText) impErrorText.textContent = msg;
+            impErrorAlert?.classList.remove('hidden');
+            impSection?.classList.add('hidden');
+            showToast(msg, 'error', 4200);
+        } finally {
+            isImproving = false;
+            genImpBtn.disabled = false;
+            genImpBtn.querySelector('.imp-btn-label')?.classList.remove('hidden');
+            genImpBtn.querySelector('.imp-btn-loader')?.classList.add('hidden');
+        }
+    });
+
+    // Analyze Resume with AI (+ optional JD Matching) -> POST /api/resume/analyze
     analyzeBtn?.addEventListener('click', async () => {
         if (isAnalyzing || (!lastResumeId && !lastExtractedText)) return;
 
@@ -1404,6 +2226,8 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         analyzeIcon?.classList.add('hidden');
         analyzeLoader?.classList.remove('hidden');
         aiErrorAlert?.classList.add('hidden');
+        matchPanel?.classList.add('hidden');
+        impSection?.classList.add('hidden');
 
         aiSection?.classList.remove('hidden');
         aiLoading?.classList.remove('hidden');
@@ -1411,9 +2235,14 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         aiSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
         try {
-            const payload = lastResumeId
-                ? { resume_id: lastResumeId, resume_text: lastExtractedText }
-                : { resume_text: lastExtractedText };
+            const jobTitle = (jdTitleInput?.value || '').trim();
+            const jobDesc  = (jdDescInput?.value || '').trim();
+            const payload = {
+                ...(lastResumeId ? { resume_id: lastResumeId } : {}),
+                resume_text: lastExtractedText,
+                ...(jobTitle ? { job_title: jobTitle } : {}),
+                ...(jobDesc ? { job_description: jobDesc } : {})
+            };
 
             const res = await fetch('/api/resume/analyze', {
                 method: 'POST',
@@ -1437,10 +2266,26 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 return;
             }
 
+            originalCandidate = deepClone(data.candidate);
+            currentJobAnalysis = data.job_analysis || null;
+            currentMatchAnalysis = data.match_analysis || null;
+            editableResume = initEditableResumeFromCandidate(
+                originalCandidate,
+                jobTitle || currentJobAnalysis?.job_title || ''
+            );
+
             renderCandidateProfile(data.candidate);
             aiLoading?.classList.add('hidden');
             aiOutput?.classList.remove('hidden');
-            showToast('AI candidate profile extracted', 'success');
+
+            if (currentMatchAnalysis) {
+                renderMatchAnalysis(currentMatchAnalysis, currentJobAnalysis);
+                matchPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                showToast('Resume & Job Match analysis complete', 'success');
+            } else {
+                openBuilderSection(false);
+                showToast('AI candidate profile extracted', 'success');
+            }
         } catch {
             const msg = 'Could not reach the AI analysis endpoint. Check server status.';
             if (aiErrorText) aiErrorText.textContent = msg;

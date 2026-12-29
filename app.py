@@ -2,7 +2,8 @@ import os
 import tempfile
 import time
 import uuid
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, Response, request, jsonify, render_template
+from pydantic import ValidationError
 from werkzeug.utils import secure_filename
 import joblib
 
@@ -11,10 +12,20 @@ from services.resume_parser import (
     extract_resume_text,
     validate_pdf_signature,
 )
+from services.ai_provider import AIProviderError
 from services.ai_extractor import (
     AIExtractionError,
     extract_candidate_information,
 )
+from services.candidate_schema import (
+    ApprovedResumePayload,
+    CandidateProfile,
+    JobDescriptionProfile,
+)
+from services.job_description_analyzer import analyze_job_description
+from services.resume_matcher import match_resume_to_job
+from services.resume_optimizer import generate_resume_improvements
+from services.resume_pdf_generator import generate_resume_pdf
 
 app = Flask(__name__)
 MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -191,7 +202,7 @@ def upload_resume():
 
 @app.route('/api/resume/analyze', methods=['POST'])
 def analyze_resume():
-    """Extract structured, Pydantic-validated candidate info from resume text via Gemini."""
+    """Extract structured candidate info and optionally run JD analysis & explainable matching."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({
@@ -216,13 +227,39 @@ def analyze_resume():
             'error': 'No resume text provided. Please extract a PDF resume first.'
         }), 400
 
+    job_title = data.get('job_title')
+    job_description = data.get('job_description')
+    require_jd = bool(data.get('require_job_description', False))
+
+    has_jd = isinstance(job_description, str) and bool(job_description.strip())
+    if require_jd and not has_jd:
+        return jsonify({
+            'success': False,
+            'error': 'Please provide a target job description to run job-match analysis.'
+        }), 400
+
     try:
         candidate_profile = extract_candidate_information(resume_text)
-        return jsonify({
+        response_payload = {
             'success': True,
             'candidate': candidate_profile,
-        }), 200
-    except AIExtractionError as exc:
+        }
+
+        if has_jd:
+            job_analysis = analyze_job_description(
+                job_description=job_description,
+                job_title=job_title if isinstance(job_title, str) else None,
+            )
+            match_analysis = match_resume_to_job(
+                candidate=candidate_profile,
+                job_profile=job_analysis,
+                resume_text=resume_text if isinstance(resume_text, str) else '',
+            )
+            response_payload['job_analysis'] = job_analysis
+            response_payload['match_analysis'] = match_analysis
+
+        return jsonify(response_payload), 200
+    except (AIExtractionError, AIProviderError) as exc:
         return jsonify({
             'success': False,
             'error': exc.message,
@@ -232,6 +269,113 @@ def analyze_resume():
             'success': False,
             'error': 'Unable to analyze resume at this time. Please try again.'
         }), 500
+
+
+@app.route('/api/resume/improve', methods=['POST'])
+def improve_resume():
+    """Generate grounded, candidate-reviewable AI resume improvement suggestions."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid request payload. Expected JSON.'
+        }), 400
+
+    raw_candidate = data.get('candidate')
+    raw_job = data.get('job_analysis')
+    raw_match = data.get('match_analysis') or {}
+
+    if not isinstance(raw_candidate, dict) or not isinstance(raw_job, dict):
+        return jsonify({
+            'success': False,
+            'error': 'Both analyzed candidate profile and job description analysis are required.'
+        }), 400
+
+    try:
+        validated_candidate = CandidateProfile.model_validate(raw_candidate).model_dump()
+        validated_job = JobDescriptionProfile.model_validate(raw_job).model_dump()
+    except ValidationError:
+        return jsonify({
+            'success': False,
+            'error': 'Submitted candidate or job profile failed schema validation.'
+        }), 400
+
+    resume_text = data.get('resume_text') if isinstance(data.get('resume_text'), str) else ''
+    resume_id = data.get('resume_id')
+    if not resume_text and isinstance(resume_id, str) and resume_id.strip():
+        _prune_resume_cache()
+        cached = _EPHEMERAL_RESUME_CACHE.get(resume_id.strip())
+        if cached:
+            resume_text = cached['text']
+
+    try:
+        optimization = generate_resume_improvements(
+            candidate_profile=validated_candidate,
+            job_profile=validated_job,
+            match_analysis=raw_match if isinstance(raw_match, dict) else {},
+            resume_text=resume_text,
+        )
+        return jsonify({
+            'success': True,
+            'optimization': optimization,
+        }), 200
+    except AIProviderError as exc:
+        return jsonify({
+            'success': False,
+            'error': exc.message,
+        }), exc.status_code
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Unable to generate resume improvements right now. Please try again.'
+        }), 500
+
+
+@app.route('/api/resume/generate-pdf', methods=['POST'])
+def generate_resume_pdf_endpoint():
+    """Validate candidate-approved resume content and return a formatted ReportLab PDF."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid request payload. Expected JSON resume data.'
+        }), 400
+
+    resume_obj = data.get('resume') if isinstance(data.get('resume'), dict) else data
+    payload = dict(resume_obj)
+    if 'template' in data and isinstance(data['template'], str):
+        payload['template'] = data['template']
+
+    mode = (data.get('mode') or request.args.get('mode') or 'download').strip().lower()
+
+    try:
+        validated = ApprovedResumePayload.model_validate(payload)
+        pdf_bytes = generate_resume_pdf(validated.model_dump())
+    except ValidationError:
+        return jsonify({
+            'success': False,
+            'error': 'Resume data is invalid. Please review your edited fields and try again.'
+        }), 400
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Unable to generate PDF resume at this time.'
+        }), 500
+
+    base_name = secure_filename(validated.candidate_name or 'optimized_resume') or 'optimized_resume'
+    template_slug = validated.template or 'modern'
+    filename = f"{base_name}_{template_slug}_resume.pdf"
+    disposition = 'inline' if mode == 'preview' else 'attachment'
+
+    return Response(
+        pdf_bytes,
+        status=200,
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'{disposition}; filename="{filename}"',
+            'Cache-Control': 'no-store',
+        },
+    )
 
 
 if __name__ == '__main__':

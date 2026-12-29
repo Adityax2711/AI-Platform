@@ -1,6 +1,6 @@
 """Pydantic models for validating structured candidate profiles extracted from resumes."""
 
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -240,4 +240,216 @@ class CandidateProfile(BaseModel):
     @field_validator("achievements", "publications", "extracurriculars", "extraction_warnings", mode="before")
     @classmethod
     def clean_additional_lists(cls, value: Any) -> List[str]:
+        return _dedupe_str_list(value)
+
+
+# ════════════════════════════════════════════════════════════════════════
+# PHASE 2A: JOB DESCRIPTION & EXPLAINABLE MATCHING SCHEMAS
+# ════════════════════════════════════════════════════════════════════════
+
+class JobDescriptionProfile(BaseModel):
+    """Structured requirements extracted from a target job description."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    job_title: Optional[str] = None
+    required_skills: List[str] = Field(default_factory=list)
+    preferred_skills: List[str] = Field(default_factory=list)
+    education_requirements: List[str] = Field(default_factory=list)
+    experience_requirements: Optional[str] = None
+    responsibilities: List[str] = Field(default_factory=list)
+    technologies: List[str] = Field(default_factory=list)
+    keywords: List[str] = Field(default_factory=list)
+
+    @field_validator("job_title", "experience_requirements", mode="before")
+    @classmethod
+    def clean_jd_scalars(cls, value: Any) -> Optional[str]:
+        return _normalize_optional_str(value)
+
+    @field_validator(
+        "required_skills",
+        "preferred_skills",
+        "education_requirements",
+        "responsibilities",
+        "technologies",
+        "keywords",
+        mode="before",
+    )
+    @classmethod
+    def clean_jd_lists(cls, value: Any) -> List[str]:
+        return _dedupe_str_list(value)
+
+
+class MissingSkillFinding(BaseModel):
+    """Transparent classification of a skill gap."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    skill: str
+    status: Literal["absent", "not_clearly_demonstrated", "not_verifiable"] = "absent"
+    explanation: str
+
+    @field_validator("skill", "explanation", mode="before")
+    @classmethod
+    def clean_gap_text(cls, value: Any) -> str:
+        cleaned = _normalize_optional_str(value)
+        return cleaned or ""
+
+
+class MatchCriteriaItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    criterion: str
+    score: int = Field(default=0, ge=0, le=100)
+    weight_pct: int = Field(default=0, ge=0, le=100)
+    note: str = ""
+
+
+class MatchAnalysis(BaseModel):
+    """Explainable resume-to-job match indicator (NOT a guaranteed ATS score)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    explainable_match_score: int = Field(default=0, ge=0, le=100)
+    match_band: str = "Moderate Alignment"
+    disclaimer: str = (
+        "This explainable indicator reflects transparent resume-to-job alignment criteria "
+        "based strictly on text present in the uploaded resume. It is not a guaranteed ATS score "
+        "or a guarantee of hiring selection."
+    )
+    criteria_breakdown: List[MatchCriteriaItem] = Field(default_factory=list)
+    relevant_skills_found: List[str] = Field(default_factory=list)
+    missing_skills: List[MissingSkillFinding] = Field(default_factory=list)
+    relevant_projects: List[str] = Field(default_factory=list)
+    experience_relevance: str = ""
+    missing_sections: List[str] = Field(default_factory=list)
+    weak_descriptions: List[str] = Field(default_factory=list)
+    keyword_recommendations: List[str] = Field(default_factory=list)
+
+
+# ════════════════════════════════════════════════════════════════════════
+# PHASE 2B: AI RESUME IMPROVEMENT ENGINE SCHEMAS
+# ════════════════════════════════════════════════════════════════════════
+
+class ImprovementSuggestion(BaseModel):
+    """Single grounded, reviewable resume improvement suggestion."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = ""
+    section: Literal[
+        "summary",
+        "skills",
+        "work_experience",
+        "internships",
+        "projects",
+        "education",
+        "certifications",
+        "achievements",
+    ] = "summary"
+    item_index: Optional[int] = None
+    field: Optional[str] = None
+    original_content: str = ""
+    improved_content: str = ""
+    reason: str = ""
+    supporting_evidence: str = ""
+    requires_confirmation: bool = True
+
+    @field_validator(
+        "id",
+        "original_content",
+        "improved_content",
+        "reason",
+        "supporting_evidence",
+        mode="before",
+    )
+    @classmethod
+    def clean_suggestion_strings(cls, value: Any) -> str:
+        if value is None:
+            return ""
+        return " ".join(str(value).split()).strip()
+
+
+class ResumeOptimizationResult(BaseModel):
+    """Structured AI improvement suggestions grounded strictly in candidate evidence."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    improved_summary: Optional[str] = None
+    organized_skills: TechnicalSkills = Field(default_factory=TechnicalSkills)
+    skills_to_learn: List[str] = Field(default_factory=list)
+    suggestions: List[ImprovementSuggestion] = Field(default_factory=list)
+    general_recommendations: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+    @field_validator("improved_summary", mode="before")
+    @classmethod
+    def clean_summary(cls, value: Any) -> Optional[str]:
+        return _normalize_optional_str(value)
+
+    @field_validator("organized_skills", mode="before")
+    @classmethod
+    def default_org_skills(cls, value: Any) -> Any:
+        return {} if value is None else value
+
+    @field_validator("skills_to_learn", "general_recommendations", "warnings", mode="before")
+    @classmethod
+    def clean_opt_lists(cls, value: Any) -> List[str]:
+        return _dedupe_str_list(value)
+
+    @field_validator("suggestions", mode="before")
+    @classmethod
+    def default_suggestions(cls, value: Any) -> Any:
+        return [] if value is None else value
+
+
+# ════════════════════════════════════════════════════════════════════════
+# PHASE 2C / 2D: CANDIDATE-APPROVED RESUME FOR PDF GENERATION
+# ════════════════════════════════════════════════════════════════════════
+
+class ApprovedResumePayload(BaseModel):
+    """Strictly validated candidate-approved resume ready for ReportLab PDF generation."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    template: Literal["modern", "minimal_ats", "technical"] = "modern"
+    candidate_name: Optional[str] = None
+    target_role: Optional[str] = None
+    professional_summary: Optional[str] = None
+    contact: ContactInfo = Field(default_factory=ContactInfo)
+    education: List[EducationItem] = Field(default_factory=list)
+    technical_skills: TechnicalSkills = Field(default_factory=TechnicalSkills)
+    work_experience: List[WorkExperienceItem] = Field(default_factory=list)
+    internships: List[InternshipItem] = Field(default_factory=list)
+    projects: List[ProjectItem] = Field(default_factory=list)
+    certifications: List[CertificationItem] = Field(default_factory=list)
+    achievements: List[str] = Field(default_factory=list)
+    publications: List[str] = Field(default_factory=list)
+    extracurriculars: List[str] = Field(default_factory=list)
+
+    @field_validator("candidate_name", "target_role", "professional_summary", mode="before")
+    @classmethod
+    def clean_header_scalars(cls, value: Any) -> Optional[str]:
+        return _normalize_optional_str(value)
+
+    @field_validator("contact", "technical_skills", mode="before")
+    @classmethod
+    def default_nested_dicts(cls, value: Any) -> Any:
+        return {} if value is None else value
+
+    @field_validator(
+        "education",
+        "work_experience",
+        "internships",
+        "projects",
+        "certifications",
+        mode="before",
+    )
+    @classmethod
+    def default_nested_lists(cls, value: Any) -> Any:
+        return [] if value is None else value
+
+    @field_validator("achievements", "publications", "extracurriculars", mode="before")
+    @classmethod
+    def clean_approved_lists(cls, value: Any) -> List[str]:
         return _dedupe_str_list(value)

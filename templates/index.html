@@ -721,11 +721,32 @@
                                     <pre class="resume-text-preview" id="resume-text-preview"></pre>
                                 </div>
 
-                                <!-- Phase 1B Trigger Bar -->
+                                <!-- Target Job Description Input (Phase 2A) -->
+                                <div class="jd-input-box">
+                                    <div class="jd-box-head">
+                                        <div>
+                                            <strong>Target Job Description</strong>
+                                            <span>Enter a target role and job description for explainable match analysis &amp; tailored AI improvements.</span>
+                                        </div>
+                                        <span class="soft-tag tag-blue">Phase 2A · Matching</span>
+                                    </div>
+                                    <div class="jd-fields">
+                                        <div class="field-group">
+                                            <label for="jd-job-title">Target Job Title</label>
+                                            <input type="text" id="jd-job-title" class="text-input" placeholder="e.g. Software Engineer, Data Scientist, ML Engineer">
+                                        </div>
+                                        <div class="field-group">
+                                            <label for="jd-description">Job Description</label>
+                                            <textarea id="jd-description" class="textarea-input" rows="4" placeholder="Paste the job responsibilities, required skills, preferred technologies, and qualifications..."></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Phase 1B / 2A Trigger Bar -->
                                 <div class="resume-ai-trigger-bar">
                                     <div class="ai-trigger-copy">
-                                        <strong>Ready for AI Extraction</strong>
-                                        <span>Structure skills, education, experience, projects &amp; certifications via Gemini AI.</span>
+                                        <strong>Ready for AI Analysis</strong>
+                                        <span>Extract structured resume data and compare evidence against your target job description.</span>
                                     </div>
                                     <button type="button" class="btn-primary resume-analyze-btn" id="resume-analyze-btn">
                                         <span class="analyze-btn-label">Analyze Resume with AI</span>
@@ -737,7 +758,7 @@
                                     </button>
                                 </div>
 
-                                <!-- Phase 1B Error Alert -->
+                                <!-- Phase 1B / 2A Error Alert -->
                                 <div class="resume-error-alert hidden" id="resume-ai-error-alert" role="alert">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                                     <span id="resume-ai-error-text"></span>
@@ -745,6 +766,171 @@
                             </div>
                         </div>
 
+                    </div>
+
+                    <!-- Phase 2A: Explainable Job Match Dashboard -->
+                    <div class="editorial-panel match-dashboard-panel hidden" id="match-analysis-panel">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Job Match &amp; Gap Analysis</h3>
+                                <p class="panel-subtitle" id="match-target-subtitle">Explainable evidence comparison against target job requirements</p>
+                            </div>
+                            <div class="panel-header-actions">
+                                <button type="button" class="btn-secondary btn-sm" id="open-editor-direct-btn">Edit Resume</button>
+                                <button type="button" class="btn-primary btn-sm" id="generate-improvements-btn">
+                                    <span class="imp-btn-label">Improve Resume with AI</span>
+                                    <span class="imp-btn-loader hidden"><span class="spinner"></span><span>Generating…</span></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="match-asymmetric-grid">
+                            <!-- Left ~36%: Explainable Match Indicator -->
+                            <div class="match-score-card">
+                                <span class="metric-kicker">Explainable Match Indicator</span>
+                                <div class="match-score-row">
+                                    <span class="match-score-value" id="match-score-num">0%</span>
+                                    <span class="match-band-pill" id="match-band-label">—</span>
+                                </div>
+                                <div class="match-criteria-list" id="match-criteria-list"></div>
+                                <p class="match-disclaimer" id="match-disclaimer"></p>
+                            </div>
+
+                            <!-- Right ~64%: Evidence, 3-Tier Missing Skills & Recommendations -->
+                            <div class="match-details-col">
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-mint"></span>
+                                        <h4>Relevant Skills Found</h4>
+                                    </div>
+                                    <div id="match-skills-found"></div>
+                                </div>
+
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-pink"></span>
+                                        <h4>Skill Gaps &amp; Unverified Competencies</h4>
+                                    </div>
+                                    <div id="match-missing-skills"></div>
+                                </div>
+
+                                <div class="ai-profile-grid-2">
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head">
+                                            <span class="section-dot dot-violet"></span>
+                                            <h4>Relevant Projects &amp; Experience</h4>
+                                        </div>
+                                        <p class="ai-entry-desc" id="match-exp-relevance"></p>
+                                        <div id="match-relevant-projects" style="margin-top:8px;"></div>
+                                    </div>
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head">
+                                            <span class="section-dot dot-cyan"></span>
+                                            <h4>Clarity Gaps &amp; Keywords</h4>
+                                        </div>
+                                        <div id="match-gaps-notes"></div>
+                                        <div id="match-keywords" style="margin-top:10px;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="resume-error-alert hidden" id="improvements-error-alert" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span id="improvements-error-text"></span>
+                        </div>
+                    </div>
+
+                    <!-- Phase 2B: AI Resume Improvement Suggestions -->
+                    <div class="editorial-panel improvements-panel hidden" id="improvements-section">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">AI Resume Improvement Suggestions</h3>
+                                <p class="panel-subtitle">Review each grounded suggestion before accepting it into your editable resume</p>
+                            </div>
+                            <div class="panel-header-actions">
+                                <button type="button" class="btn-secondary btn-sm" id="opt-accept-all-btn">Accept All</button>
+                                <button type="button" class="btn-primary btn-sm" id="goto-builder-btn">Open Editable Builder &amp; PDF →</button>
+                            </div>
+                        </div>
+
+                        <div class="resume-loading-state hidden" id="improvements-loading">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Generating grounded resume improvements…</h4>
+                            <p>Polishing descriptions using only your verified resume evidence.</p>
+                        </div>
+
+                        <div class="improvements-body hidden" id="improvements-output">
+                            <div class="ai-section-card ai-card-lavender hidden" id="opt-skills-to-learn-box">
+                                <div class="ai-section-head">
+                                    <span class="section-dot dot-cyan"></span>
+                                    <h4>Recommended Skills to Learn (Not Added to Resume)</h4>
+                                </div>
+                                <p class="ai-entry-desc" style="margin-bottom:8px;">These skills appeared in the job description without clear evidence in your resume. Learn them or add them manually in the editor only if you genuinely possess them.</p>
+                                <div class="ai-chip-wrap" id="opt-skills-to-learn"></div>
+                            </div>
+
+                            <div class="suggestions-list" id="opt-suggestions-list"></div>
+                        </div>
+                    </div>
+
+                    <!-- Phase 2C + 2D: Editable Resume Builder, Live Preview & PDF Download -->
+                    <div class="editorial-panel builder-panel hidden" id="resume-builder-section">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Editable Resume Builder &amp; PDF Export</h3>
+                                <p class="panel-subtitle">Edit any section, pick a recruiter-ready template, preview live, and download your approved PDF</p>
+                            </div>
+                            <div class="panel-header-actions">
+                                <button type="button" class="text-action-btn" id="builder-restore-btn">Restore Original</button>
+                                <button type="button" class="btn-secondary btn-sm" id="pdf-preview-btn">Preview PDF</button>
+                                <button type="button" class="btn-primary btn-sm" id="pdf-download-btn">
+                                    <span class="pdf-btn-label">Download PDF</span>
+                                    <span class="pdf-btn-loader hidden"><span class="spinner"></span><span>Generating…</span></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Template Switcher Bar -->
+                        <div class="template-bar">
+                            <span class="template-bar-label">Resume Template:</span>
+                            <div class="template-pills" role="radiogroup" aria-label="Resume template">
+                                <button type="button" class="template-pill active" data-template="modern">Modern Professional</button>
+                                <button type="button" class="template-pill" data-template="minimal_ats">Minimal ATS-Friendly</button>
+                                <button type="button" class="template-pill" data-template="technical">Technical Developer</button>
+                            </div>
+                        </div>
+
+                        <div class="resume-error-alert hidden" id="pdf-error-alert" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span id="pdf-error-text"></span>
+                        </div>
+
+                        <!-- PDF Embedded Preview Drawer (shown on Preview PDF) -->
+                        <div class="pdf-preview-drawer hidden" id="pdf-preview-drawer">
+                            <div class="pdf-drawer-bar">
+                                <strong>Generated PDF Preview (ReportLab)</strong>
+                                <div class="panel-header-actions">
+                                    <button type="button" class="btn-secondary btn-sm" id="pdf-regenerate-btn">Regenerate PDF</button>
+                                    <button type="button" class="btn-secondary btn-sm" id="pdf-back-edit-btn">Edit Resume</button>
+                                </div>
+                            </div>
+                            <iframe id="pdf-preview-iframe" class="pdf-preview-iframe" title="Generated PDF Resume Preview"></iframe>
+                        </div>
+
+                        <div class="builder-split-grid">
+                            <!-- Left: Interactive Editor -->
+                            <div class="builder-editor-col" id="resume-editor-container"></div>
+
+                            <!-- Right: Live Visual Preview -->
+                            <div class="builder-preview-col">
+                                <div class="preview-frame-head">
+                                    <span>Live Resume Preview</span>
+                                    <span class="soft-tag tag-lavender" id="preview-template-badge">Modern Professional</span>
+                                </div>
+                                <div class="resume-paper-sheet tpl-modern" id="live-resume-preview"></div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Phase 1B: AI Structured Candidate Profile Panel -->
