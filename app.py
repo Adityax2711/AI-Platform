@@ -12,7 +12,7 @@ from services.resume_parser import (
     extract_resume_text,
     validate_pdf_signature,
 )
-from services.ai_provider import AIProviderError
+from services.ai_provider import AIProviderError, transcribe_audio
 from services.ai_extractor import (
     AIExtractionError,
     extract_candidate_information,
@@ -687,6 +687,31 @@ def interview_report_endpoint(session_id):
         return jsonify({'success': True, 'report': report}), 200
     except InterviewSessionError as exc:
         return jsonify({'success': False, 'error': exc.message}), exc.status_code
+
+
+@app.route('/api/interview/transcribe', methods=['POST'])
+def interview_transcribe_endpoint():
+    """Transcribe recorded microphone audio via Groq Whisper (or Gemini fallback) for Brave/Firefox/network-restricted browsers."""
+    if 'audio' not in request.files:
+        return jsonify({'success': False, 'error': 'No audio recording received.'}), 400
+
+    audio_file = request.files['audio']
+    audio_bytes = audio_file.stream.read(MAX_RESUME_SIZE_BYTES + 1)
+    if not audio_bytes:
+        return jsonify({'success': False, 'error': 'Recorded audio is empty. Please speak clearly and try again.'}), 400
+    if len(audio_bytes) > MAX_RESUME_SIZE_BYTES:
+        return jsonify({'success': False, 'error': 'Audio clip is too large (max 5 MB).'}), 413
+
+    raw_name = secure_filename(audio_file.filename or 'answer.webm') or 'answer.webm'
+    mime_type = (audio_file.mimetype or 'audio/webm').split(';')[0].strip()
+
+    try:
+        transcript = transcribe_audio(audio_bytes, filename=raw_name, mime_type=mime_type)
+        return jsonify({'success': True, 'transcript': transcript}), 200
+    except AIProviderError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to transcribe audio right now. Please type your answer below.'}), 500
 
 
 @app.route('/api/interview/report/<session_id>/pdf', methods=['GET', 'POST'])

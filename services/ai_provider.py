@@ -369,3 +369,61 @@ def generate_structured_json(
             )
 
     raise primary_error
+
+
+DEFAULT_WHISPER_MODEL = "whisper-large-v3-turbo"
+
+
+def transcribe_audio(audio_bytes: bytes, filename: str = "answer.webm", mime_type: str = "audio/webm") -> str:
+    """Transcribe spoken interview audio using Groq Whisper (primary for audio) or Gemini fallback.
+
+    Audio is processed strictly in-memory and never saved permanently.
+    """
+    if not audio_bytes:
+        raise AIProviderError("Recorded audio is empty. Please speak into your microphone and try again.", status_code=400)
+
+    load_dotenv()
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+
+    if groq_key:
+        whisper_model = (os.getenv("GROQ_WHISPER_MODEL") or DEFAULT_WHISPER_MODEL).strip() or DEFAULT_WHISPER_MODEL
+        try:
+            client = Groq(api_key=groq_key, timeout=30.0, max_retries=1)
+            result = client.audio.transcriptions.create(
+                file=(filename, audio_bytes, mime_type),
+                model=whisper_model,
+                language="en",
+            )
+            text = (getattr(result, "text", None) or "").strip()
+            if text:
+                return text
+        except Exception:
+            if not gemini_key:
+                raise AIProviderError(
+                    "Voice transcription failed. Please try speaking again or type your answer below.",
+                    status_code=502,
+                    provider="groq",
+                )
+
+    if gemini_key:
+        model_name = (os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+        try:
+            client = genai.Client(api_key=gemini_key, http_options=types.HttpOptions(timeout=30_000))
+            response = client.models.generate_content(
+                model=model_name,
+                contents=[
+                    types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                    "Transcribe this spoken interview answer accurately into plain text. Return only the spoken words with no commentary.",
+                ],
+            )
+            text = (getattr(response, "text", None) or "").strip()
+            if text:
+                return text
+        except Exception:
+            pass
+
+    raise AIProviderError(
+        "Voice transcription service is unavailable. Please type your answer directly below.",
+        status_code=503,
+    )

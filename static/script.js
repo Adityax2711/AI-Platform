@@ -2776,9 +2776,15 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     let currentReport = null;
     let isMutedTTS = false;
     let cameraStream = null;
+    let micStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
     let recognition = null;
     let isListening = false;
-    let micPermissionState = 'idle'; // 'idle' | 'listening' | 'denied' | 'unsupported'
+    let isRecordingAudio = false;
+    let isTranscribing = false;
+    let preferServerStt = Boolean(navigator.brave); // Brave blocks Google's cloud webkitSpeechRecognition
+    let micPermissionState = 'idle'; // 'idle' | 'listening' | 'transcribing' | 'denied' | 'unsupported'
     let timerInterval = null;
     let elapsedSec = 0;
     let isBusy = false;
@@ -2842,16 +2848,26 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     // ── Local Webcam & Microphone Controls (100% Local) ──
     function updateMediaStatusBadge() {
         const camOn = Boolean(cameraStream && cameraStream.getVideoTracks().some(t => t.readyState === 'live'));
-        const micLabel = isListening
-            ? 'Mic Listening…'
-            : micPermissionState === 'denied'
-                ? 'Mic Denied (Type Mode)'
-                : micPermissionState === 'unsupported'
-                    ? 'Speech Unsupported (Type Mode)'
-                    : 'Mic Ready';
+        const activeMic = isListening || isRecordingAudio;
+        const micLabel = isTranscribing
+            ? 'Transcribing…'
+            : activeMic
+                ? 'Mic Recording…'
+                : micPermissionState === 'denied'
+                    ? 'Mic Denied (Type Mode)'
+                    : micPermissionState === 'unsupported'
+                        ? 'Mic Unsupported (Type Mode)'
+                        : 'Mic Ready';
         if (mediaStatusEl) mediaStatusEl.textContent = `${camOn ? 'Camera On (Local)' : 'Camera Off'} · ${micLabel}`;
         if (camToggleBtn) camToggleBtn.textContent = camOn ? 'Turn Camera Off' : 'Enable Camera';
-        if (micToggleBtn) micToggleBtn.textContent = isListening ? 'Stop Voice Answer' : 'Start Voice Answer';
+        if (micToggleBtn) {
+            micToggleBtn.disabled = isTranscribing;
+            micToggleBtn.textContent = isTranscribing
+                ? 'Transcribing…'
+                : activeMic
+                    ? 'Stop Voice Answer'
+                    : 'Start Voice Answer';
+        }
         camOffOverlay?.classList.toggle('hidden', camOn);
     }
 
@@ -2892,29 +2908,125 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         }
     }
 
-    // ── Browser Speech-to-Text (with Typed Fallback) ──
+    // ── Browser Speech-to-Text + Server Whisper MediaRecorder Fallback (Works in Brave/Firefox/Chrome/Edge) ──
+    function releaseMicStream() {
+        if (micStream) {
+            micStream.getTracks().forEach(t => t.stop());
+            micStream = null;
+        }
+    }
+
     function stopRecognition() {
         if (recognition) {
             try { recognition.stop(); } catch {}
         }
+        if (mediaRecorder && isRecordingAudio) {
+            try { mediaRecorder.stop(); } catch {}
+        }
         isListening = false;
-        if (micPermissionState === 'listening') micPermissionState = 'idle';
+        if (!isRecordingAudio && !isTranscribing && micPermissionState === 'listening') {
+            micPermissionState = 'idle';
+        }
         updateMediaStatusBadge();
+    }
+
+    async function startServerAudioRecording() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+            micPermissionState = 'unsupported';
+            updateMediaStatusBadge();
+            showRoomError('Microphone recording is not supported in this browser. Please type your answer below.');
+            return;
+        }
+        try {
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            recordedChunks = [];
+            const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus'
+                : MediaRecorder.isTypeSupported('audio/webm')
+                    ? 'audio/webm'
+                    : '';
+            mediaRecorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+
+            mediaRecorder.ondataavailable = evt => {
+                if (evt.data && evt.data.size > 0) recordedChunks.push(evt.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                isRecordingAudio = false;
+                releaseMicStream();
+                const blob = new Blob(recordedChunks, { type: mediaRecorder?.mimeType || 'audio/webm' });
+                recordedChunks = [];
+                if (blob.size < 400) {
+                    micPermissionState = 'idle';
+                    updateMediaStatusBadge();
+                    showRoomError('Recording was too short. Please speak clearly and click Stop Voice Answer when done.');
+                    return;
+                }
+
+                isTranscribing = true;
+                micPermissionState = 'transcribing';
+                updateMediaStatusBadge();
+
+                try {
+                    const fd = new FormData();
+                    fd.append('audio', blob, 'answer.webm');
+                    const res = await fetch('/api/interview/transcribe', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (!res.ok || !data.success || !data.transcript) {
+                        showRoomError(data?.error || 'Could not transcribe audio. Please type your answer below.');
+                    } else if (answerInput) {
+                        const existing = (answerInput.value || '').trim();
+                        answerInput.value = existing ? `${existing} ${data.transcript}` : data.transcript;
+                        showToast('Voice answer transcribed', 'success', 2000);
+                    }
+                } catch {
+                    showRoomError('Network error during voice transcription. Please type your answer below.');
+                } finally {
+                    isTranscribing = false;
+                    micPermissionState = 'idle';
+                    updateMediaStatusBadge();
+                }
+            };
+
+            isRecordingAudio = true;
+            micPermissionState = 'listening';
+            mediaRecorder.start();
+            updateMediaStatusBadge();
+            showToast('Recording voice… click "Stop Voice Answer" when finished', 'info', 2600);
+        } catch (err) {
+            releaseMicStream();
+            isRecordingAudio = false;
+            const name = err?.name || '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+                micPermissionState = 'denied';
+                showRoomError('Microphone permission denied. Please allow microphone access or type your answer below.');
+            } else {
+                micPermissionState = 'idle';
+                showRoomError('Could not access microphone. Please type your answer below.');
+            }
+            updateMediaStatusBadge();
+        }
     }
 
     function toggleVoiceRecognition() {
         roomErr?.classList.add('hidden');
+        if (isTranscribing) return;
+        if (isRecordingAudio) {
+            try { mediaRecorder?.stop(); } catch {}
+            return;
+        }
         if (isListening) {
             stopRecognition();
             return;
         }
+
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRec) {
-            micPermissionState = 'unsupported';
-            updateMediaStatusBadge();
-            showRoomError('Browser speech recognition is not supported here. Please type your answer in the text box below.');
+        if (preferServerStt || !SpeechRec) {
+            startServerAudioRecording();
             return;
         }
+
         try {
             if (window.speechSynthesis) window.speechSynthesis.cancel();
             recognition = new SpeechRec();
@@ -2944,7 +3056,14 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
             recognition.onerror = event => {
                 isListening = false;
-                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                if (event.error === 'network' || event.error === 'service-not-allowed') {
+                    // Automatically switch to server-side Whisper transcription (fixes Brave & network-blocked Chrome)
+                    preferServerStt = true;
+                    updateMediaStatusBadge();
+                    startServerAudioRecording();
+                    return;
+                }
+                if (event.error === 'not-allowed') {
                     micPermissionState = 'denied';
                     showRoomError('Microphone permission denied. Please type your answer directly below.');
                 } else if (event.error === 'no-speech') {
@@ -2965,9 +3084,8 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
             recognition.start();
         } catch {
-            micPermissionState = 'idle';
-            updateMediaStatusBadge();
-            showRoomError('Unable to start microphone recognition. Please type your answer below.');
+            preferServerStt = true;
+            startServerAudioRecording();
         }
     }
 
@@ -2994,6 +3112,8 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
     function stopAllMedia() {
         stopRecognition();
+        releaseMicStream();
+        isRecordingAudio = false;
         if (cameraStream) {
             cameraStream.getTracks().forEach(t => t.stop());
             cameraStream = null;
