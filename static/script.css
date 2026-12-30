@@ -3250,6 +3250,345 @@ select:focus {
     .jm-input-grid { grid-template-columns: 1fr; }
 }
 
+/* ════════════════════════════════════════════════════════════
+   FEATURE 3 — AI INTERVIEW ASSISTANT & LIVE MOCK ROOM
+   ════════════════════════════════════════════════════════════ */
+.iv-tab-strip {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.iv-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.iv-config-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.iv-config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+}
+
+.iv-optional-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.iv-config-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+}
+
+.iv-coaching-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.iv-config-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.iv-prep-loader,
+.iv-start-loader,
+.iv-ans-loader {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+/* Prep Cards */
+.iv-prep-output,
+.iv-report-wrap,
+.iv-qa-list,
+.iv-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.iv-prep-card {
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--cloud-white);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.iv-prep-q {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--navy-text);
+    line-height: 1.4;
+}
+
+.iv-prep-detail {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.55;
+}
+
+.iv-code-block {
+    background: #F1F5FD;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.77rem;
+    line-height: 1.5;
+    color: var(--navy-text);
+    overflow-x: auto;
+    white-space: pre-wrap;
+}
+
+/* Live Mock Interview Room */
+.iv-room-active {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.iv-room-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+}
+
+.iv-room-meta,
+.iv-room-controls-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.iv-progress-text {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--navy-text);
+}
+
+.iv-timer-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--soft-blue);
+    color: #2D55A6;
+}
+
+.iv-room-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+    align-items: start;
+}
+
+.iv-interviewer-col,
+.iv-candidate-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.iv-ai-stage {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(221, 231, 255, 0.5) 0%, rgba(244, 241, 255, 0.72) 100%);
+    border: 1px solid rgba(185, 167, 255, 0.45);
+}
+
+.iv-ai-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--grad-primary);
+    color: #FFFFFF;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 0.92rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.iv-ai-avatar.speaking {
+    box-shadow: 0 0 0 4px rgba(139, 114, 232, 0.28);
+}
+
+.iv-ai-name { font-size: 0.9rem; font-weight: 700; color: var(--navy-text); }
+.iv-ai-status { font-size: 0.76rem; color: var(--violet-deep); font-weight: 600; }
+
+.iv-question-box {
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: var(--cloud-white);
+    border: 1px solid rgba(139, 114, 232, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.iv-interviewer-reply {
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.iv-question-text {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--navy-text);
+    line-height: 1.45;
+}
+
+.iv-coaching-note {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--hired-bg);
+    color: var(--hired-text);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.iv-convo-log {
+    max-height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+}
+
+.iv-turn-bubble {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--cloud-white);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+.iv-privacy-strip {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    background: rgba(221, 231, 255, 0.45);
+    border: 1px solid rgba(221, 231, 255, 0.9);
+    padding: 8px 12px;
+    border-radius: 10px;
+}
+
+.iv-webcam-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #E9EFFB;
+    border: 1px solid var(--border-subtle);
+}
+
+.iv-webcam-box video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    display: block;
+}
+
+.iv-camera-off-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: linear-gradient(155deg, #EEF3FF 0%, #F5F2FF 100%);
+    color: var(--navy-text);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.iv-camera-off-overlay small {
+    font-weight: 500;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.iv-media-status {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--navy-text);
+}
+
+.iv-media-bar,
+.iv-answer-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.iv-answer-actions {
+    justify-content: flex-end;
+}
+
+.iv-history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    background: var(--cloud-white);
+    border: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+}
+
+@media (max-width: 1020px) {
+    .iv-room-grid,
+    .iv-optional-grid { grid-template-columns: 1fr; }
+}
+
 .sidebar-overlay {
     display: none;
     position: fixed;

@@ -111,24 +111,62 @@ def normalize_skill(name: str) -> str:
     return SKILL_ALIASES.get(cleaned, cleaned)
 
 
+_API_CONSUMPTION_HINTS = (
+    "integrated",
+    "integrating",
+    "integration",
+    "consumed",
+    "consuming",
+    "third-party",
+    "third party",
+    "external api",
+    "called api",
+    "calling api",
+)
+
+_API_DEVELOPMENT_HINTS = (
+    "built",
+    "build",
+    "developed",
+    "developing",
+    "designed",
+    "designing",
+    "created",
+    "implemented",
+    "engineered",
+    "architected",
+    "authored",
+    "endpoints",
+    "backend api",
+    "microservice",
+)
+
+
 def _contains_token(canonical_term: str, haystack_lower: str) -> bool:
     if not canonical_term or not haystack_lower:
         return False
-    # Check both canonical term and any aliases pointing to it
+    # Check both canonical term and any aliases pointing to it using strict word boundaries
+    # so substrings like "sql" in "mysql" or "java" in "javascript" never produce false exact matches.
     variants = {canonical_term}
     for alias, target in SKILL_ALIASES.items():
         if target == canonical_term and len(alias) >= 2:
             variants.add(alias)
 
     for v in variants:
-        if len(v) <= 2 or v in ("c++", "c#", "go", "r"):
-            pattern = rf"(?<![a-z0-9_]){re.escape(v)}(?![a-z0-9_])"
-            if re.search(pattern, haystack_lower):
-                return True
-        else:
-            if v in haystack_lower:
-                return True
+        pattern = rf"(?<![a-z0-9_]){re.escape(v)}(?![a-z0-9_])"
+        if re.search(pattern, haystack_lower):
+            return True
     return False
+
+
+def _is_ambiguous_api_evidence(req_canon: str, matched_blobs: List[str]) -> bool:
+    """Return True if requirement asks for REST/API development but evidence only shows API integration."""
+    if req_canon != "rest apis":
+        return False
+    combined = " ".join(matched_blobs).lower()
+    has_consumption = any(h in combined for h in _API_CONSUMPTION_HINTS)
+    has_development = any(h in combined for h in _API_DEVELOPMENT_HINTS)
+    return has_consumption and not has_development
 
 
 def _collect_evidence_entries(candidate: Dict[str, Any]) -> Tuple[List[Tuple[str, str]], Set[str], Dict[str, str]]:
@@ -254,10 +292,25 @@ def evaluate_skill_requirements(
 
     for req_name, category, importance in ordered_reqs:
         req_canon = normalize_skill(req_name)
-        applied_sources = [lbl for lbl, blob in applied_entries if _contains_token(req_canon, blob)]
+        matched_applied = [(lbl, blob) for lbl, blob in applied_entries if _contains_token(req_canon, blob)]
+        applied_sources = [lbl for lbl, _blob in matched_applied]
+        applied_blobs = [blob for _lbl, blob in matched_applied]
         in_listed = req_canon in listed_canonical
 
-        if applied_sources:
+        if applied_sources and _is_ambiguous_api_evidence(req_canon, applied_blobs):
+            item = SkillMatchRequirement(
+                requirement=req_name,
+                category=category,
+                importance=importance,
+                status="partial",
+                credit=credit_cfg["partial"],
+                evidence=list(applied_sources[:3]),
+                explanation=(
+                    f"Resume mentions API integration/consumption in {applied_sources[0]}, "
+                    f"but does not clearly confirm building or developing '{req_name}'."
+                ),
+            )
+        elif applied_sources:
             ev = list(applied_sources[:3])
             if in_listed:
                 ev.append(f"Technical Skills ({listed_display.get(req_canon, req_name)})")

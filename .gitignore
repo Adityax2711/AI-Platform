@@ -24,3 +24,8 @@ Thumbs.db
 
 # ── Logs ──
 *.log
+
+# ── Local SQLite interview store ──
+data/
+*.db
+*.db-journal

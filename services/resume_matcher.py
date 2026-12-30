@@ -38,7 +38,8 @@ CRITICAL RULES:
 1. Explain ONLY the actual structured data inside <MATCH_CONTEXT> tags.
 2. NEVER change, override, or contradict the Python-calculated match score or skill statuses.
 3. NEVER invent missing skills, work experience, years of experience, certifications, or projects.
-4. Return concise, practical bullet lists for:
+4. NEVER claim that an unmentioned skill is definitely absent from the candidate's actual abilities—always phrase gaps strictly as "not demonstrated in the uploaded resume" or "not verifiable from the resume".
+5. Return concise, practical bullet lists for:
    - strengths: concrete candidate strengths backed by matched skills, projects, or experience
    - main_skill_gaps: highest-priority missing or partially demonstrated requirements
    - relevant_projects: candidate projects that align with the target role (only projects actually listed)

@@ -2,7 +2,7 @@ import os
 import tempfile
 import time
 import uuid
-from flask import Flask, Response, request, jsonify, render_template
+from flask import Flask, Response, request, jsonify, render_template, session
 from pydantic import ValidationError
 from werkzeug.utils import secure_filename
 import joblib
@@ -22,12 +22,30 @@ from services.candidate_schema import (
     CandidateProfile,
     JobDescriptionProfile,
 )
-from services.job_description_analyzer import analyze_job_description
+from services.job_description_analyzer import (
+    MAX_JD_LENGTH,
+    MIN_JD_LENGTH,
+    analyze_job_description,
+)
 from services.resume_matcher import match_resume_to_job, run_full_job_match
 from services.resume_optimizer import generate_resume_improvements
 from services.resume_pdf_generator import generate_resume_pdf
+from services.interview_schema import InterviewConfig
+from services.interview_prep import generate_interview_preparation
+from services.interview_engine import (
+    InterviewSessionError,
+    end_interview_session,
+    generate_follow_up_question,
+    get_interview_history,
+    get_interview_report,
+    start_interview_session,
+    submit_interview_answer,
+)
+from services.interview_store import get_stable_secret_key
+from services.interview_report_pdf import generate_interview_report_pdf
 
 app = Flask(__name__)
+app.secret_key = get_stable_secret_key()
 MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 # Allow slight multipart/form-data overhead above the 5 MB file cap
 app.config['MAX_CONTENT_LENGTH'] = MAX_RESUME_SIZE_BYTES + (256 * 1024)
@@ -36,6 +54,14 @@ app.config['MAX_CONTENT_LENGTH'] = MAX_RESUME_SIZE_BYTES + (256 * 1024)
 _EPHEMERAL_RESUME_CACHE = {}
 _CACHE_TTL_SECONDS = 900  # 15 minutes
 _CACHE_MAX_ITEMS = 20
+
+
+def _get_session_owner_id() -> str:
+    owner_id = session.get('hireai_owner_id')
+    if not owner_id:
+        owner_id = uuid.uuid4().hex
+        session['hireai_owner_id'] = owner_id
+    return owner_id
 
 
 def _prune_resume_cache():
@@ -171,6 +197,7 @@ def upload_resume():
         _EPHEMERAL_RESUME_CACHE[resume_id] = {
             'text': result['extracted_text'],
             'filename': safe_filename,
+            'owner_id': _get_session_owner_id(),
             'candidate': None,
             'created_at': time.time(),
         }
@@ -404,17 +431,36 @@ def match_resume_endpoint():
             'error': 'Job description is required. Please paste a target job description.'
         }), 400
 
+    cleaned_jd = job_description.strip()
+    if len(cleaned_jd) < MIN_JD_LENGTH:
+        return jsonify({
+            'success': False,
+            'error': 'Job description is too short. Please paste at least a few sentences of role requirements.'
+        }), 400
+
+    if len(cleaned_jd) > MAX_JD_LENGTH:
+        return jsonify({
+            'success': False,
+            'error': f'Job description exceeds the maximum allowed length of {MAX_JD_LENGTH:,} characters.'
+        }), 413
+
     resume_id = data.get('resume_id')
     fallback_text = data.get('resume_text') if isinstance(data.get('resume_text'), str) and data.get('resume_text').strip() else None
 
     cached_entry = None
     resume_text = None
     filename = None
+    current_owner = _get_session_owner_id()
 
     if isinstance(resume_id, str) and resume_id.strip():
         _prune_resume_cache()
         cached_entry = _EPHEMERAL_RESUME_CACHE.get(resume_id.strip())
         if cached_entry:
+            if cached_entry.get('owner_id') and cached_entry.get('owner_id') != current_owner:
+                return jsonify({
+                    'success': False,
+                    'error': 'Unauthorized resume reference. Please upload your own resume PDF.'
+                }), 403
             resume_text = cached_entry['text']
             filename = cached_entry.get('filename')
         elif fallback_text:
@@ -471,6 +517,205 @@ def match_resume_endpoint():
             'success': False,
             'error': 'Unable to complete job description matching right now. Please try again.'
         }), 500
+
+
+def _resolve_authorized_candidate_for_interview(resume_id: str | None, owner_id: str):
+    """Safely look up an already-uploaded resume belonging to owner_id without trusting browser profiles."""
+    if not isinstance(resume_id, str) or not resume_id.strip():
+        return None
+    _prune_resume_cache()
+    cached = _EPHEMERAL_RESUME_CACHE.get(resume_id.strip())
+    if not cached:
+        return None
+    if cached.get('owner_id') and cached.get('owner_id') != owner_id:
+        raise InterviewSessionError('Unauthorized resume reference.', status_code=403)
+    if cached.get('candidate'):
+        return cached['candidate']
+    try:
+        profile = extract_candidate_information(cached['text'])
+        cached['candidate'] = profile
+        return profile
+    except Exception:
+        return None
+
+
+@app.route('/api/interview/prepare', methods=['POST'])
+def interview_prepare_endpoint():
+    """Generate role-specific interview preparation questions, model answers & project deep-dives."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    try:
+        config = InterviewConfig.model_validate(data)
+    except ValidationError:
+        return jsonify({'success': False, 'error': 'Invalid interview configuration parameters.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        candidate_profile = _resolve_authorized_candidate_for_interview(config.resume_id, owner_id)
+        prep = generate_interview_preparation(config, candidate_profile=candidate_profile)
+        return jsonify({'success': True, 'preparation': prep}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except AIProviderError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to generate interview preparation right now.'}), 500
+
+
+@app.route('/api/interview/start', methods=['POST'])
+def interview_start_endpoint():
+    """Start a new server-side AI mock interview session and return opening welcome + Q1."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    try:
+        config = InterviewConfig.model_validate(data)
+    except ValidationError:
+        return jsonify({'success': False, 'error': 'Invalid mock interview configuration.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        candidate_profile = _resolve_authorized_candidate_for_interview(config.resume_id, owner_id)
+        started = start_interview_session(config, owner_id=owner_id, candidate_profile=candidate_profile)
+        return jsonify({'success': True, **started}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except AIProviderError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to start mock interview right now.'}), 500
+
+
+@app.route('/api/interview/answer', methods=['POST'])
+def interview_answer_endpoint():
+    """Evaluate a candidate answer on the 1-5 rubric and return the interviewer's next turn."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    session_id = data.get('session_id')
+    answer_text = data.get('answer')
+    session_token = data.get('session_token') if isinstance(data.get('session_token'), str) else None
+    if not isinstance(session_id, str) or not session_id.strip():
+        return jsonify({'success': False, 'error': 'session_id is required.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        turn_resp = submit_interview_answer(
+            session_id.strip(),
+            owner_id=owner_id,
+            answer_text=answer_text,
+            session_token=session_token,
+        )
+        return jsonify({'success': True, **turn_resp}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except AIProviderError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to evaluate answer right now. Your transcript is preserved.'}), 500
+
+
+@app.route('/api/interview/follow-up', methods=['POST'])
+def interview_followup_endpoint():
+    """Request an explicit deeper follow-up question for an active interview session."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    session_id = data.get('session_id')
+    focus_hint = data.get('focus_hint') if isinstance(data.get('focus_hint'), str) else None
+    session_token = data.get('session_token') if isinstance(data.get('session_token'), str) else None
+    if not isinstance(session_id, str) or not session_id.strip():
+        return jsonify({'success': False, 'error': 'session_id is required.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        fu = generate_follow_up_question(
+            session_id.strip(),
+            owner_id=owner_id,
+            focus_hint=focus_hint,
+            session_token=session_token,
+        )
+        return jsonify({'success': True, **fu}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except AIProviderError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to generate follow-up question.'}), 500
+
+
+@app.route('/api/interview/end', methods=['POST'])
+def interview_end_endpoint():
+    """End an active mock interview session and return the deterministic + AI performance report."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    session_id = data.get('session_id')
+    session_token = data.get('session_token') if isinstance(data.get('session_token'), str) else None
+    if not isinstance(session_id, str) or not session_id.strip():
+        return jsonify({'success': False, 'error': 'session_id is required.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        report = end_interview_session(session_id.strip(), owner_id=owner_id, session_token=session_token)
+        return jsonify({'success': True, 'report': report}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to finalize interview report.'}), 500
+
+
+@app.route('/api/interview/history', methods=['GET'])
+def interview_history_endpoint():
+    """Return completed interview sessions belonging strictly to the current session owner."""
+    owner_id = _get_session_owner_id()
+    return jsonify({'success': True, 'history': get_interview_history(owner_id)}), 200
+
+
+@app.route('/api/interview/report/<session_id>', methods=['GET'])
+def interview_report_endpoint(session_id):
+    """Retrieve a specific completed interview report with strict owner verification."""
+    owner_id = _get_session_owner_id()
+    try:
+        report = get_interview_report(session_id.strip(), owner_id=owner_id)
+        return jsonify({'success': True, 'report': report}), 200
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+
+
+@app.route('/api/interview/report/<session_id>/pdf', methods=['GET', 'POST'])
+def interview_report_pdf_endpoint(session_id):
+    """Export an authorized interview report and 1-5 rubric scorecard as a ReportLab PDF."""
+    owner_id = _get_session_owner_id()
+    session_token = None
+    if request.method == 'POST':
+        body = request.get_json(silent=True) or {}
+        if isinstance(body, dict) and isinstance(body.get('session_token'), str):
+            session_token = body.get('session_token')
+    try:
+        report = get_interview_report(session_id.strip(), owner_id=owner_id, session_token=session_token)
+        pdf_bytes = generate_interview_report_pdf(report)
+    except InterviewSessionError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to export interview report PDF.'}), 500
+
+    safe_role = secure_filename(report.get('role') or 'interview') or 'interview'
+    return Response(
+        pdf_bytes,
+        status=200,
+        mimetype='application/pdf',
+        headers={
+            'Content-Disposition': f'attachment; filename="HireAI_{safe_role}_Interview_Report.pdf"',
+            'Cache-Control': 'no-store',
+        },
+    )
 
 
 if __name__ == '__main__':
