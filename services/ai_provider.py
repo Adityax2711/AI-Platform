@@ -308,6 +308,11 @@ def _call_groq_raw(
     return content
 
 
+def _has_gemini_key() -> bool:
+    load_dotenv()
+    return bool((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip())
+
+
 def generate_structured_json(
     system_prompt: str,
     user_prompt: str,
@@ -316,14 +321,26 @@ def generate_structured_json(
 ) -> Tuple[Dict[str, Any], str]:
     """Generate and Pydantic-validate structured JSON using Gemini primary (optional Groq backup).
 
-    Groq is ONLY invoked if:
-      1. GROQ_API_KEY is explicitly configured in environment variables (and not disabled), AND
-      2. Gemini failed due to an eligible transient error, rate limit, timeout, or temporary unavailability
-         (never on authentication or invalid API configuration errors).
+    - When GEMINI_API_KEY is configured: Gemini runs as primary, and Groq is ONLY invoked on
+      eligible transient errors, rate limits, timeouts, or temporary unavailability (never on
+      Gemini authentication or invalid API configuration errors).
+    - When GEMINI_API_KEY is not configured on the server, but GROQ_API_KEY IS explicitly
+      configured: Groq runs directly as the configured provider.
 
     Returns:
         (validated_dict, provider_name)
     """
+    if not _has_gemini_key():
+        if _is_groq_backup_enabled():
+            raw_groq = _call_groq_raw(system_prompt, user_prompt, response_model, temperature=temperature)
+            return _parse_and_validate(raw_groq, response_model, provider="groq"), "groq"
+        raise AIProviderError(
+            "AI extraction service is not configured on the server. Set GEMINI_API_KEY or GROQ_API_KEY in environment variables and redeploy.",
+            status_code=503,
+            provider="gemini",
+            fallback_eligible=False,
+        )
+
     primary_error = None
     try:
         raw_gemini = _call_gemini_raw(system_prompt, user_prompt, response_model, temperature=temperature)
