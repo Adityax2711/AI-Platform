@@ -1,82 +1,390 @@
-"""Explainable Resume-to-Job Description Matcher.
+"""Explainable Resume-to-Job Description Matching & AI Explanation Engine.
 
-Computes transparent, rule-based alignment criteria from validated CandidateProfile
-and JobDescriptionProfile data. Never claims a guaranteed ATS score or hiring outcome.
+Scoring Methodology (computed strictly in Python, NEVER by the LLM):
+  Default configurable weights:
+    - Required skills : 70%
+    - Preferred skills: 20%
+    - Relevant experience & project evidence: 10%
+
+  If a job description has no preferred skills, the 20% preferred weight is
+  redistributed proportionally across Required Skills (87.5%) and Experience/Projects (12.5%)
+  so candidates are never unfairly penalized.
+
+  Formula:
+    Match Score = (Sum of weighted requirement scores / Sum of applicable weights) * 100
 """
 
-import re
-from typing import Any, Dict, List, Set
+import json
+from typing import Any, Dict, List, Optional
 
-from services.candidate_schema import MatchAnalysis, MatchCriteriaItem, MissingSkillFinding
-
-_NON_VERIFIABLE_HINTS = (
-    "communication",
-    "leadership",
-    "teamwork",
-    "collaboration",
-    "problem solving",
-    "problem-solving",
-    "critical thinking",
-    "self-starter",
-    "fast learner",
-    "agile mindset",
-    "ownership",
-    "stakeholder",
-    "mentoring",
-    "interpersonal",
-    "adaptability",
-    "time management",
-    "passion",
-    "culture fit",
-    "attention to detail",
+from services.ai_provider import AIProviderError, generate_structured_json
+from services.candidate_schema import (
+    MatchAIExplanation,
+    MatchAnalysis,
+    MatchCriteriaItem,
+    MissingSkillFinding,
 )
+from services.skill_matcher import evaluate_skill_requirements, normalize_skill
+
+DEFAULT_SCORING_WEIGHTS = {
+    "required_skills": 0.70,
+    "preferred_skills": 0.20,
+    "experience_projects": 0.10,
+}
+
+EXPLANATION_SYSTEM_PROMPT = """You are a grounded recruitment analyst explaining Python-calculated resume-to-job matching results.
+
+CRITICAL RULES:
+1. Explain ONLY the actual structured data inside <MATCH_CONTEXT> tags.
+2. NEVER change, override, or contradict the Python-calculated match score or skill statuses.
+3. NEVER invent missing skills, work experience, years of experience, certifications, or projects.
+4. Return concise, practical bullet lists for:
+   - strengths: concrete candidate strengths backed by matched skills, projects, or experience
+   - main_skill_gaps: highest-priority missing or partially demonstrated requirements
+   - relevant_projects: candidate projects that align with the target role (only projects actually listed)
+   - weak_sections: sections that are missing, brief, or lack clear supporting evidence
+   - recommendations: actionable ways to improve resume relevance using genuine candidate work
+   - confirmation_questions: questions a recruiter or candidate should confirm (e.g., whether unmentioned skills were used but omitted)
+5. Return strictly valid JSON matching the requested schema."""
 
 
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", (text or "").strip().lower())
+def _evaluate_experience_and_projects(
+    candidate: Dict[str, Any],
+    job_profile: Dict[str, Any],
+    skill_results: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Phase 6: Deterministic evaluation of experience, internships, projects, and education."""
+    work_exp = candidate.get("work_experience") or []
+    internships = candidate.get("internships") or []
+    projects = candidate.get("projects") or []
+    education = candidate.get("education") or []
+    exp_years = candidate.get("experience_years")
+
+    jd_skills_canon = {
+        normalize_skill(r["requirement"])
+        for r in skill_results
+        if r.get("category") != "soft"
+    }
+
+    # Project relevance
+    relevant_projects: List[Dict[str, Any]] = []
+    weak_projects: List[str] = []
+    for proj in projects:
+        name = proj.get("name") or "Untitled Project"
+        desc = (proj.get("description") or "").strip()
+        techs = proj.get("technologies") or []
+        blob = f"{name} {desc} {' '.join(techs)}".lower()
+        matched_techs = [
+            r["requirement"]
+            for r in skill_results
+            if r.get("category") != "soft" and normalize_skill(r["requirement"]) in blob
+        ]
+        if matched_techs:
+            relevant_projects.append({
+                "name": name,
+                "matched_technologies": matched_techs[:6],
+                "has_sufficient_detail": len(desc) >= 45,
+            })
+        if len(desc) < 45:
+            weak_projects.append(f"{name}: description is brief and could explain technical contributions more clearly.")
+
+    # Internship & full-time experience relevance (never conflate academic projects with work exp)
+    work_relevant_count = 0
+    for w in work_exp:
+        blob = f"{w.get('role') or ''} {' '.join(w.get('responsibilities') or [])}".lower()
+        if any(tok in blob for tok in jd_skills_canon if len(tok) > 1):
+            work_relevant_count += 1
+
+    intern_relevant_count = 0
+    for i in internships:
+        blob = f"{i.get('role') or ''} {' '.join(i.get('responsibilities') or [])}".lower()
+        if any(tok in blob for tok in jd_skills_canon if len(tok) > 1):
+            intern_relevant_count += 1
+
+    # Education requirement check
+    jd_edu_reqs = job_profile.get("education_requirements") or []
+    edu_blob = " ".join(
+        f"{e.get('degree') or ''} {e.get('specialization') or ''} {e.get('institution') or ''}"
+        for e in education
+    ).lower()
+    if not jd_edu_reqs:
+        edu_status = "not_specified_in_jd"
+    elif education and any(
+        any(tok in edu_blob for tok in req.lower().split() if len(tok) >= 3)
+        for req in jd_edu_reqs
+    ):
+        edu_status = "demonstrated"
+    elif education:
+        edu_status = "unverified"
+    else:
+        edu_status = "missing_from_resume"
+
+    # Compute 0.0–1.0 evidence ratio for the 10% experience/project component
+    ev_points = 0.0
+    if work_relevant_count > 0:
+        ev_points += 0.55
+    elif work_exp:
+        ev_points += 0.35
+    elif intern_relevant_count > 0:
+        ev_points += 0.40
+    elif internships:
+        ev_points += 0.25
+
+    if relevant_projects:
+        ev_points += min(0.45, 0.20 * len(relevant_projects))
+    elif projects:
+        ev_points += 0.15
+
+    if edu_status == "demonstrated":
+        ev_points += 0.10
+
+    ev_ratio = min(1.0, round(ev_points, 3))
+
+    unknown_or_unverified: List[str] = []
+    if exp_years is None:
+        unknown_or_unverified.append("Total years of professional experience is not explicitly stated in the resume.")
+    if not work_exp and not internships:
+        unknown_or_unverified.append("No full-time employment or internship history is listed.")
+    if edu_status == "unverified":
+        unknown_or_unverified.append("Education alignment with job requirements could not be automatically verified.")
+
+    if work_exp:
+        exp_summary = (
+            f"{len(work_exp)} professional role(s) listed"
+            + (f" ({exp_years} years total)" if exp_years is not None else "")
+            + f"; {work_relevant_count} show direct role-technology overlap."
+        )
+    elif internships:
+        exp_summary = (
+            f"No full-time employment listed; {len(internships)} internship(s) found "
+            f"({intern_relevant_count} aligned with target technologies). Academic projects are not counted as work experience."
+        )
+    else:
+        exp_summary = (
+            "No full-time work experience or internships listed. "
+            "Evaluation relies strictly on projects, skills, and education (academic projects are not counted as professional experience)."
+        )
+
+    return {
+        "evidence_ratio": ev_ratio,
+        "experience_analysis": {
+            "experience_years": exp_years,
+            "full_time_roles_count": len(work_exp),
+            "relevant_full_time_roles": work_relevant_count,
+            "internships_count": len(internships),
+            "relevant_internships": intern_relevant_count,
+            "jd_experience_requirement": job_profile.get("experience_requirements"),
+            "education_status": edu_status,
+            "summary": exp_summary,
+            "unverified_items": unknown_or_unverified,
+        },
+        "project_analysis": {
+            "total_projects": len(projects),
+            "relevant_projects": relevant_projects,
+            "weak_project_descriptions": weak_projects,
+        },
+    }
 
 
-def _token_present(term: str, haystack_lower: str) -> bool:
-    t = _norm(term)
-    if not t:
-        return False
-    # For very short tokens like C, R, Go, require word boundaries
-    if len(t) <= 2:
-        return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", haystack_lower) is not None
-    return t in haystack_lower
+def _generate_ai_explanation(
+    candidate: Dict[str, Any],
+    job_profile: Dict[str, Any],
+    match_summary: Dict[str, Any],
+) -> tuple[Optional[Dict[str, Any]], bool]:
+    """Phase 7: Generate grounded AI explanations without changing the Python score.
+
+    Returns (explanation_dict_or_None, ai_available_bool).
+    """
+    context = {
+        "job_requirements": job_profile,
+        "candidate_summary": {
+            "candidate_name": candidate.get("candidate_name"),
+            "education": candidate.get("education", []),
+            "experience_years": candidate.get("experience_years"),
+            "work_experience": candidate.get("work_experience", []),
+            "internships": candidate.get("internships", []),
+            "projects": candidate.get("projects", []),
+            "technical_skills": candidate.get("technical_skills", {}),
+        },
+        "python_matching_results": match_summary,
+    }
+    user_prompt = (
+        "Explain these Python-calculated resume-to-job matching results without changing the score.\n"
+        "<MATCH_CONTEXT>\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n"
+        "</MATCH_CONTEXT>"
+    )
+    try:
+        explanation, _provider = generate_structured_json(
+            system_prompt=EXPLANATION_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            response_model=MatchAIExplanation,
+            temperature=0.1,
+        )
+        return explanation, True
+    except AIProviderError:
+        return None, False
 
 
-def _collect_candidate_skills(candidate: Dict[str, Any]) -> List[str]:
-    skills_obj = candidate.get("technical_skills") or {}
-    collected: List[str] = []
-    for key in ("programming_languages", "frameworks", "databases", "cloud", "ai_ml", "tools", "other"):
-        items = skills_obj.get(key) or []
-        if isinstance(items, list):
-            collected.extend(str(x).strip() for x in items if x)
-    return collected
+def run_full_job_match(
+    candidate: Dict[str, Any],
+    job_profile: Dict[str, Any],
+    resume_text: str = "",
+    include_ai_explanation: bool = True,
+    weights: Optional[Dict[str, float]] = None,
+) -> Dict[str, Any]:
+    """Execute complete Phase 4–7 Python matching + optional Gemini AI explanations."""
+    w_cfg = {**DEFAULT_SCORING_WEIGHTS, **(weights or {})}
+    skill_results = evaluate_skill_requirements(candidate, job_profile, resume_text)
 
+    req_items = [r for r in skill_results if r["importance"] == "required"]
+    pref_items = [r for r in skill_results if r["importance"] == "preferred"]
 
-def _build_evidence_corpus(candidate: Dict[str, Any]) -> str:
-    """Text from work experience, internships, and projects where skills are actually demonstrated."""
-    parts: List[str] = []
-    for w in candidate.get("work_experience") or []:
-        parts.append(str(w.get("role") or ""))
-        parts.append(str(w.get("company") or ""))
-        parts.extend(str(r) for r in (w.get("responsibilities") or []))
-    for i in candidate.get("internships") or []:
-        parts.append(str(i.get("role") or ""))
-        parts.append(str(i.get("company") or ""))
-        parts.extend(str(r) for r in (i.get("responsibilities") or []))
-    for p in candidate.get("projects") or []:
-        parts.append(str(p.get("name") or ""))
-        parts.append(str(p.get("description") or ""))
-        parts.extend(str(t) for t in (p.get("technologies") or []))
-    return _norm(" ".join(parts))
+    exp_proj = _evaluate_experience_and_projects(candidate, job_profile, skill_results)
+    exp_ratio = exp_proj["evidence_ratio"]
 
+    # Dynamic weight calculation & redistribution if required or preferred skills are absent
+    applicable_weights: Dict[str, float] = {}
+    component_ratios: Dict[str, float] = {}
 
-def _is_non_verifiable_skill(skill: str) -> bool:
-    low = _norm(skill)
-    return any(hint in low for hint in _NON_VERIFIABLE_HINTS)
+    if req_items:
+        applicable_weights["required_skills"] = w_cfg["required_skills"]
+        component_ratios["required_skills"] = sum(r["credit"] for r in req_items) / len(req_items)
+    if pref_items:
+        applicable_weights["preferred_skills"] = w_cfg["preferred_skills"]
+        component_ratios["preferred_skills"] = sum(r["credit"] for r in pref_items) / len(pref_items)
+
+    applicable_weights["experience_projects"] = w_cfg["experience_projects"]
+    component_ratios["experience_projects"] = exp_ratio
+
+    total_applicable_weight = sum(applicable_weights.values()) or 1.0
+    weighted_sum = sum(
+        component_ratios[k] * applicable_weights[k] for k in applicable_weights
+    )
+    match_score = max(0, min(100, round((weighted_sum / total_applicable_weight) * 100)))
+
+    effective_weights_pct = {
+        k: round((v / total_applicable_weight) * 100, 1)
+        for k, v in applicable_weights.items()
+    }
+
+    matched_skills = [r for r in skill_results if r["status"] == "exact"]
+    partially_matched_skills = [r for r in skill_results if r["status"] in ("partial", "related")]
+    not_demonstrated_skills = [r for r in skill_results if r["status"] == "not_demonstrated"]
+
+    scoring_breakdown = {
+        "formula": "(Sum of weighted requirement scores / Sum of applicable requirement weights) * 100",
+        "score_type": "resume_job_alignment",
+        "disclaimer": (
+            "This score represents transparent resume-to-job evidence alignment computed in Python. "
+            "It is not a hiring probability, candidate quality rating, or guaranteed ATS score."
+        ),
+        "weight_redistributed": len(pref_items) == 0,
+        "components": {
+            "required_skills": {
+                "effective_weight_pct": effective_weights_pct.get("required_skills", 0.0),
+                "component_score_pct": round(component_ratios.get("required_skills", 0.0) * 100),
+                "total_count": len(req_items),
+                "exact_count": sum(1 for r in req_items if r["status"] == "exact"),
+                "partial_or_related_count": sum(1 for r in req_items if r["status"] in ("partial", "related")),
+            },
+            "preferred_skills": {
+                "effective_weight_pct": effective_weights_pct.get("preferred_skills", 0.0),
+                "component_score_pct": round(component_ratios.get("preferred_skills", 0.0) * 100) if pref_items else None,
+                "total_count": len(pref_items),
+                "exact_count": sum(1 for r in pref_items if r["status"] == "exact"),
+                "partial_or_related_count": sum(1 for r in pref_items if r["status"] in ("partial", "related")),
+            },
+            "experience_projects": {
+                "effective_weight_pct": effective_weights_pct.get("experience_projects", 0.0),
+                "component_score_pct": round(exp_ratio * 100),
+            },
+        },
+    }
+
+    # Phase 7: Grounded AI explanation layer (gracefully degrades if AI unavailable)
+    ai_explanation = None
+    ai_available = False
+    if include_ai_explanation:
+        ai_explanation, ai_available = _generate_ai_explanation(
+            candidate=candidate,
+            job_profile=job_profile,
+            match_summary={
+                "match_score": match_score,
+                "matched_skills": [s["requirement"] for s in matched_skills],
+                "partially_matched_skills": [
+                    {"skill": s["requirement"], "status": s["status"], "explanation": s["explanation"]}
+                    for s in partially_matched_skills
+                ],
+                "not_demonstrated_skills": [
+                    {"skill": s["requirement"], "importance": s["importance"]}
+                    for s in not_demonstrated_skills
+                ],
+                "experience_analysis": exp_proj["experience_analysis"],
+                "project_analysis": exp_proj["project_analysis"],
+            },
+        )
+
+    # Deterministic fallback lists if AI explanation layer is unavailable
+    strengths = (
+        ai_explanation["strengths"]
+        if ai_explanation
+        else (
+            [f"Demonstrated exact alignment on: {', '.join(s['requirement'] for s in matched_skills[:6])}."]
+            if matched_skills
+            else ["Candidate resume was parsed cleanly; expand project descriptions to surface direct skill evidence."]
+        )
+    )
+    main_skill_gaps = (
+        ai_explanation["main_skill_gaps"]
+        if ai_explanation
+        else [f"{s['requirement']} ({s['importance']}): {s['explanation']}" for s in not_demonstrated_skills[:6]]
+    )
+    recommendations = (
+        ai_explanation["recommendations"]
+        if ai_explanation
+        else (
+            [
+                f"Add concrete project or work examples demonstrating '{s['requirement']}' if you have used it."
+                for s in partially_matched_skills[:3]
+            ]
+            + exp_proj["project_analysis"]["weak_project_descriptions"][:2]
+        )
+    )
+    confirmation_questions = (
+        ai_explanation["confirmation_questions"]
+        if ai_explanation
+        else [
+            f"Do you have hands-on experience with {s['requirement']} that was omitted from this resume?"
+            for s in not_demonstrated_skills
+            if s["importance"] == "required"
+        ][:4]
+    )
+    weak_sections = (
+        ai_explanation["weak_sections"]
+        if ai_explanation
+        else exp_proj["experience_analysis"]["unverified_items"] + exp_proj["project_analysis"]["weak_project_descriptions"]
+    )
+
+    return {
+        "job_title": job_profile.get("job_title") or "Target Role",
+        "company_name": job_profile.get("company_name"),
+        "match_score": match_score,
+        "score_type": "resume_job_alignment",
+        "ai_explanation_available": ai_available,
+        "job_requirements": job_profile,
+        "matched_skills": matched_skills,
+        "partially_matched_skills": partially_matched_skills,
+        "not_demonstrated_skills": not_demonstrated_skills,
+        "experience_analysis": exp_proj["experience_analysis"],
+        "project_analysis": exp_proj["project_analysis"],
+        "strengths": strengths,
+        "main_skill_gaps": main_skill_gaps,
+        "weak_sections": weak_sections,
+        "recommendations": recommendations,
+        "confirmation_questions": confirmation_questions,
+        "scoring_breakdown": scoring_breakdown,
+    }
 
 
 def match_resume_to_job(
@@ -84,263 +392,84 @@ def match_resume_to_job(
     job_profile: Dict[str, Any],
     resume_text: str = "",
 ) -> Dict[str, Any]:
-    """Compare structured candidate evidence against structured job requirements."""
-    candidate_skills = _collect_candidate_skills(candidate)
-    skills_lower_set: Set[str] = {_norm(s) for s in candidate_skills}
-    skills_corpus = _norm(" ".join(candidate_skills))
-    evidence_corpus = _build_evidence_corpus(candidate)
-    full_corpus = _norm(f"{resume_text} {skills_corpus} {evidence_corpus}")
-
-    required_skills: List[str] = list(job_profile.get("required_skills") or [])
-    preferred_skills: List[str] = list(job_profile.get("preferred_skills") or [])
-    technologies: List[str] = list(job_profile.get("technologies") or [])
-    keywords: List[str] = list(job_profile.get("keywords") or [])
-
-    # Merge technologies into required/preferred lookup without duplicating
-    seen_req = {_norm(s) for s in required_skills}
-    for tech in technologies:
-        if _norm(tech) not in seen_req and _norm(tech) not in {_norm(s) for s in preferred_skills}:
-            required_skills.append(tech)
-            seen_req.add(_norm(tech))
-
-    relevant_skills_found: List[str] = []
-    missing_skills: List[MissingSkillFinding] = []
-    seen_found: Set[str] = set()
-    seen_missing: Set[str] = set()
-
-    req_demonstrated = 0
-    req_listed_only = 0
-
-    for skill in required_skills:
-        low = _norm(skill)
-        if not low:
-            continue
-        in_evidence = _token_present(skill, evidence_corpus)
-        in_skills = low in skills_lower_set or _token_present(skill, skills_corpus)
-        in_full = _token_present(skill, full_corpus)
-
-        if in_evidence:
-            req_demonstrated += 1
-            if low not in seen_found:
-                seen_found.add(low)
-                relevant_skills_found.append(skill)
-        elif in_skills or in_full:
-            req_listed_only += 1
-            if low not in seen_found:
-                seen_found.add(low)
-                relevant_skills_found.append(skill)
-            if low not in seen_missing:
-                seen_missing.add(low)
-                missing_skills.append(
-                    MissingSkillFinding(
-                        skill=skill,
-                        status="not_clearly_demonstrated",
-                        explanation=(
-                            f"'{skill}' appears in the resume, but is not clearly demonstrated "
-                            "in project or work experience descriptions."
-                        ),
-                    )
-                )
-        else:
-            if low not in seen_missing:
-                seen_missing.add(low)
-                if _is_non_verifiable_skill(skill):
-                    missing_skills.append(
-                        MissingSkillFinding(
-                            skill=skill,
-                            status="not_verifiable",
-                            explanation=(
-                                f"'{skill}' is a qualitative or contextual competency that cannot be "
-                                "verified solely from the resume text."
-                            ),
-                        )
-                    )
-                else:
-                    missing_skills.append(
-                        MissingSkillFinding(
-                            skill=skill,
-                            status="absent",
-                            explanation=(
-                                f"'{skill}' was not mentioned in the resume text. This does not confirm "
-                                "the candidate lacks the skill, only that no evidence appears in this resume."
-                            ),
-                        )
-                    )
-
-    # Check preferred skills
-    pref_matched = 0
-    for skill in preferred_skills:
-        low = _norm(skill)
-        if not low:
-            continue
-        if _token_present(skill, full_corpus):
-            pref_matched += 1
-            if low not in seen_found:
-                seen_found.add(low)
-                relevant_skills_found.append(skill)
-        elif low not in seen_missing:
-            seen_missing.add(low)
-            status = "not_verifiable" if _is_non_verifiable_skill(skill) else "absent"
-            explanation = (
-                f"Preferred competency '{skill}' cannot be verified from the resume text."
-                if status == "not_verifiable"
-                else f"Preferred skill '{skill}' was not found in the uploaded resume."
-            )
-            missing_skills.append(
-                MissingSkillFinding(skill=skill, status=status, explanation=explanation)
-            )
-
-    # Relevant projects
-    all_jd_terms = list(dict.fromkeys(required_skills + preferred_skills + technologies + keywords))
-    relevant_projects: List[str] = []
-    projects = candidate.get("projects") or []
-    for proj in projects:
-        proj_blob = _norm(
-            f"{proj.get('name') or ''} {proj.get('description') or ''} "
-            f"{' '.join(proj.get('technologies') or [])}"
-        )
-        matched_terms = [t for t in all_jd_terms if _token_present(t, proj_blob)]
-        if matched_terms:
-            name = proj.get("name") or "Untitled Project"
-            relevant_projects.append(
-                f"{name} (aligns with: {', '.join(matched_terms[:4])})"
-            )
-
-    # Experience relevance
-    work_exp = candidate.get("work_experience") or []
-    internships = candidate.get("internships") or []
-    exp_years = candidate.get("experience_years")
-    jd_exp_req = job_profile.get("experience_requirements")
-
-    if work_exp:
-        exp_note = (
-            f"Candidate lists {len(work_exp)} professional role(s)"
-            + (f" ({exp_years} years total)" if exp_years is not None else "")
-            + (f" compared to JD requirement: {jd_exp_req}." if jd_exp_req else ".")
-        )
-    elif internships:
-        exp_note = (
-            f"No full-time work experience listed; {len(internships)} internship(s) found."
-            + (f" JD notes: {jd_exp_req}." if jd_exp_req else "")
-        )
-    else:
-        exp_note = (
-            "No full-time employment or internships found in the resume; "
-            "role relevance relies on projects, skills, and education."
-        )
-
-    # Missing resume sections
-    missing_sections: List[str] = []
-    contact = candidate.get("contact") or {}
-    if not contact.get("email"):
-        missing_sections.append("Contact Email")
-    if not contact.get("linkedin") and not contact.get("github") and not contact.get("portfolio"):
-        missing_sections.append("Professional Profile Links (LinkedIn / GitHub / Portfolio)")
-    if not candidate.get("education"):
-        missing_sections.append("Education")
-    if not work_exp and not internships:
-        missing_sections.append("Work Experience or Internships")
-    if not projects:
-        missing_sections.append("Projects")
-
-    # Weak or unclear descriptions
-    weak_descriptions: List[str] = []
-    for w in work_exp:
-        resps = w.get("responsibilities") or []
-        role_label = w.get("role") or w.get("company") or "Work Experience entry"
-        if not resps:
-            weak_descriptions.append(f"{role_label}: no responsibilities or outcomes described.")
-        elif all(len(str(r)) < 45 for r in resps):
-            weak_descriptions.append(f"{role_label}: bullet points are very brief and lack technical context.")
-    for p in projects:
-        desc = (p.get("description") or "").strip()
-        pname = p.get("name") or "Project"
-        if not desc:
-            weak_descriptions.append(f"{pname}: missing project description.")
-        elif len(desc) < 45:
-            weak_descriptions.append(f"{pname}: description is brief; consider clarifying your technical role.")
-
-    # Keyword recommendations (missing JD keywords not in full corpus)
-    keyword_recommendations: List[str] = []
-    for kw in keywords + required_skills:
-        if _norm(kw) and not _token_present(kw, full_corpus):
-            if kw not in keyword_recommendations and not _is_non_verifiable_skill(kw):
-                keyword_recommendations.append(kw)
-    keyword_recommendations = keyword_recommendations[:10]
-
-    # Transparent weighted criteria scoring (strictly explainable)
-    if required_skills:
-        req_score = round(((req_demonstrated + 0.6 * req_listed_only) / len(required_skills)) * 100)
-    else:
-        req_score = 50
-
-    if preferred_skills:
-        pref_score = round((pref_matched / len(preferred_skills)) * 100)
-    else:
-        pref_score = req_score
-
-    proj_exp_score = 0
-    if work_exp:
-        proj_exp_score += 55
-    elif internships:
-        proj_exp_score += 35
-    if relevant_projects:
-        proj_exp_score += min(45, len(relevant_projects) * 20)
-    elif projects:
-        proj_exp_score += 20
-    proj_exp_score = min(100, proj_exp_score)
-
-    clarity_score = max(20, 100 - (len(missing_sections) * 14) - (len(weak_descriptions) * 10))
-
-    overall = round(
-        req_score * 0.45 + pref_score * 0.20 + proj_exp_score * 0.20 + clarity_score * 0.15
+    """Backward-compatible wrapper for /api/resume/analyze (Phase 2A contract)."""
+    full = run_full_job_match(
+        candidate=candidate,
+        job_profile=job_profile,
+        resume_text=resume_text,
+        include_ai_explanation=False,
     )
-    overall = max(0, min(100, overall))
+    comps = full["scoring_breakdown"]["components"]
+    criteria: List[MatchCriteriaItem] = []
 
-    if overall >= 75:
-        band = "Strong Evidence Alignment"
-    elif overall >= 50:
-        band = "Moderate Evidence Alignment"
-    else:
-        band = "Early / Developing Alignment"
+    if comps["required_skills"]["total_count"] > 0:
+        criteria.append(
+            MatchCriteriaItem(
+                criterion="Required Skills Evidence",
+                score=comps["required_skills"]["component_score_pct"],
+                weight_pct=round(comps["required_skills"]["effective_weight_pct"]),
+                note=f"{comps['required_skills']['exact_count']} exact, {comps['required_skills']['partial_or_related_count']} partial/related of {comps['required_skills']['total_count']}.",
+            )
+        )
+    if comps["preferred_skills"]["total_count"] > 0:
+        criteria.append(
+            MatchCriteriaItem(
+                criterion="Preferred Skills Alignment",
+                score=comps["preferred_skills"]["component_score_pct"] or 0,
+                weight_pct=round(comps["preferred_skills"]["effective_weight_pct"]),
+                note=f"{comps['preferred_skills']['exact_count']} exact, {comps['preferred_skills']['partial_or_related_count']} partial/related of {comps['preferred_skills']['total_count']}.",
+            )
+        )
+    criteria.append(
+        MatchCriteriaItem(
+            criterion="Experience & Project Evidence",
+            score=comps["experience_projects"]["component_score_pct"],
+            weight_pct=round(comps["experience_projects"]["effective_weight_pct"]),
+            note=full["experience_analysis"]["summary"],
+        )
+    )
 
-    criteria = [
-        MatchCriteriaItem(
-            criterion="Required Skills Evidence",
-            score=req_score,
-            weight_pct=45,
-            note=f"{req_demonstrated} demonstrated in experience/projects, {req_listed_only} listed only, out of {len(required_skills)} required.",
-        ),
-        MatchCriteriaItem(
-            criterion="Preferred Skills Alignment",
-            score=pref_score,
-            weight_pct=20,
-            note=f"{pref_matched} of {len(preferred_skills)} preferred skills found in resume." if preferred_skills else "No separate preferred skills listed in JD.",
-        ),
-        MatchCriteriaItem(
-            criterion="Experience & Project Relevance",
-            score=proj_exp_score,
-            weight_pct=20,
-            note=f"{len(relevant_projects)} relevant project(s) and {len(work_exp)} full-time role(s) identified.",
-        ),
-        MatchCriteriaItem(
-            criterion="Resume Completeness & Clarity",
-            score=clarity_score,
-            weight_pct=15,
-            note=f"{len(missing_sections)} missing section(s), {len(weak_descriptions)} brief/unclear description(s).",
-        ),
-    ]
+    missing_findings: List[MissingSkillFinding] = []
+    for item in full["partially_matched_skills"]:
+        missing_findings.append(
+            MissingSkillFinding(
+                skill=item["requirement"],
+                status="not_clearly_demonstrated",
+                explanation=item["explanation"],
+            )
+        )
+    for item in full["not_demonstrated_skills"]:
+        status = "not_verifiable" if item["category"] == "soft" else "absent"
+        missing_findings.append(
+            MissingSkillFinding(
+                skill=item["requirement"],
+                status=status,
+                explanation=item["explanation"],
+            )
+        )
+
+    score = full["match_score"]
+    band = (
+        "Strong Evidence Alignment" if score >= 75
+        else "Moderate Evidence Alignment" if score >= 50
+        else "Early / Developing Alignment"
+    )
 
     analysis = MatchAnalysis(
-        explainable_match_score=overall,
+        explainable_match_score=score,
         match_band=band,
         criteria_breakdown=criteria,
-        relevant_skills_found=relevant_skills_found,
-        missing_skills=missing_skills,
-        relevant_projects=relevant_projects,
-        experience_relevance=exp_note,
-        missing_sections=missing_sections,
-        weak_descriptions=weak_descriptions,
-        keyword_recommendations=keyword_recommendations,
+        relevant_skills_found=[s["requirement"] for s in full["matched_skills"]],
+        missing_skills=missing_findings,
+        relevant_projects=[
+            f"{p['name']} ({', '.join(p['matched_technologies'])})"
+            for p in full["project_analysis"]["relevant_projects"]
+        ],
+        experience_relevance=full["experience_analysis"]["summary"],
+        missing_sections=full["experience_analysis"]["unverified_items"],
+        weak_descriptions=full["project_analysis"]["weak_project_descriptions"],
+        keyword_recommendations=[
+            s["requirement"] for s in full["not_demonstrated_skills"] if s["category"] != "soft"
+        ][:10],
     )
     return analysis.model_dump()

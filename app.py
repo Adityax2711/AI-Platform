@@ -23,7 +23,7 @@ from services.candidate_schema import (
     JobDescriptionProfile,
 )
 from services.job_description_analyzer import analyze_job_description
-from services.resume_matcher import match_resume_to_job
+from services.resume_matcher import match_resume_to_job, run_full_job_match
 from services.resume_optimizer import generate_resume_improvements
 from services.resume_pdf_generator import generate_resume_pdf
 
@@ -170,6 +170,8 @@ def upload_resume():
         resume_id = uuid.uuid4().hex
         _EPHEMERAL_RESUME_CACHE[resume_id] = {
             'text': result['extracted_text'],
+            'filename': safe_filename,
+            'candidate': None,
             'created_at': time.time(),
         }
 
@@ -376,6 +378,99 @@ def generate_resume_pdf_endpoint():
             'Cache-Control': 'no-store',
         },
     )
+
+
+@app.route('/api/resume/match', methods=['POST'])
+def match_resume_endpoint():
+    """Compare a server-side uploaded resume against a target job description.
+
+    Never trusts arbitrary candidate profile objects supplied by the browser;
+    always resolves resume text from the server-side resume_id cache (with
+    stateless resume_text fallback only when no invalid resume_id was given).
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            'success': False,
+            'error': 'Invalid request payload. Expected JSON with resume_id and job_description.'
+        }), 400
+
+    job_description = data.get('job_description')
+    job_title = data.get('job_title') if isinstance(data.get('job_title'), str) else None
+
+    if not isinstance(job_description, str) or not job_description.strip():
+        return jsonify({
+            'success': False,
+            'error': 'Job description is required. Please paste a target job description.'
+        }), 400
+
+    resume_id = data.get('resume_id')
+    fallback_text = data.get('resume_text') if isinstance(data.get('resume_text'), str) and data.get('resume_text').strip() else None
+
+    cached_entry = None
+    resume_text = None
+    filename = None
+
+    if isinstance(resume_id, str) and resume_id.strip():
+        _prune_resume_cache()
+        cached_entry = _EPHEMERAL_RESUME_CACHE.get(resume_id.strip())
+        if cached_entry:
+            resume_text = cached_entry['text']
+            filename = cached_entry.get('filename')
+        elif fallback_text:
+            # Stateless serverless fallback (e.g. Vercel multi-instance) when raw extracted text is also present
+            resume_text = fallback_text
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Invalid or expired resume reference. Please upload your resume PDF again.'
+            }), 404
+    elif fallback_text:
+        resume_text = fallback_text
+    else:
+        return jsonify({
+            'success': False,
+            'error': 'No uploaded resume selected. Please upload a PDF resume first.'
+        }), 400
+
+    try:
+        # Reuse cached server-side candidate extraction when available
+        if cached_entry and cached_entry.get('candidate'):
+            candidate_profile = cached_entry['candidate']
+        else:
+            candidate_profile = extract_candidate_information(resume_text)
+            if cached_entry is not None:
+                cached_entry['candidate'] = candidate_profile
+
+        job_profile = analyze_job_description(
+            job_description=job_description,
+            job_title=job_title,
+        )
+
+        match_result = run_full_job_match(
+            candidate=candidate_profile,
+            job_profile=job_profile,
+            resume_text=resume_text,
+            include_ai_explanation=True,
+        )
+
+        return jsonify({
+            'success': True,
+            'filename': filename,
+            'candidate': candidate_profile,
+            **match_result,
+        }), 200
+
+    except (AIExtractionError, AIProviderError) as exc:
+        return jsonify({
+            'success': False,
+            'error': exc.message,
+        }), exc.status_code
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Unable to complete job description matching right now. Please try again.'
+        }), 500
 
 
 if __name__ == '__main__':

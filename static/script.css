@@ -3179,6 +3179,77 @@ select:focus {
     .editor-grid-2 { grid-template-columns: 1fr; }
 }
 
+/* ════════════════════════════════════════════════════════════
+   FEATURE 2 — DEDICATED JOB DESCRIPTION MATCHING VIEW
+   ════════════════════════════════════════════════════════════ */
+.jm-input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.jm-resume-panel,
+.jm-jd-panel,
+.jm-results-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.jm-input-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.jm-btn-loader {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.jm-role-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--navy-text);
+    margin-top: 2px;
+}
+
+.jm-skill-evidence {
+    font-size: 0.74rem;
+    color: var(--violet-deep);
+    font-weight: 500;
+}
+
+.jm-imp-badge {
+    font-size: 0.67rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+
+.jm-imp-required  { background: rgba(139, 114, 232, 0.14); color: var(--violet-deep); }
+.jm-imp-preferred { background: rgba(221, 231, 255, 0.75); color: #2D55A6; }
+
+.jm-footer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 1020px) {
+    .jm-input-grid { grid-template-columns: 1fr; }
+}
+
 .sidebar-overlay {
     display: none;
     position: fixed;

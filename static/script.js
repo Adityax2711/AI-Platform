@@ -1254,6 +1254,15 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
             lastResumeId = data.resume_id || null;
             lastExtractedText = data.extracted_text || '';
+            if (window.HireAIResumes) {
+                window.HireAIResumes.register({
+                    resume_id: lastResumeId,
+                    filename: data.filename || selectedFile.name,
+                    page_count: data.page_count ?? 0,
+                    character_count: data.character_count ?? 0,
+                    extracted_text: lastExtractedText
+                });
+            }
             resetAIAnalysis();
 
             setResultView('output');
@@ -2303,7 +2312,392 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 })();
 
 /* ══════════════════════════════════════════════════
-   9. BOOTSTRAP
+   9. FEATURE 2 — DEDICATED JOB DESCRIPTION MATCHING
+══════════════════════════════════════════════════ */
+(function initJobMatchingView() {
+    const uploadedResumes = [];
+
+    const fileInput       = document.getElementById('jm-file-input');
+    const uploadBtn       = document.getElementById('jm-upload-btn');
+    const uploadAnother   = document.getElementById('jm-upload-another-btn');
+    const selectWrap      = document.getElementById('jm-select-wrap');
+    const resumeSelect    = document.getElementById('jm-resume-select');
+    const selectedCard    = document.getElementById('jm-selected-card');
+    const selectedName    = document.getElementById('jm-selected-filename');
+    const selectedMeta    = document.getElementById('jm-selected-meta');
+    const noResumeBox     = document.getElementById('jm-no-resume-box');
+    const uploadErr       = document.getElementById('jm-upload-error');
+    const uploadErrText   = document.getElementById('jm-upload-error-text');
+
+    const jdTitleInput    = document.getElementById('jm-job-title');
+    const jdDescInput     = document.getElementById('jm-job-desc');
+    const errAlert        = document.getElementById('jm-error-alert');
+    const errText         = document.getElementById('jm-error-text');
+    const clearBtn        = document.getElementById('jm-clear-btn');
+    const analyzeBtn      = document.getElementById('jm-analyze-btn');
+
+    const loadingState    = document.getElementById('jm-loading-state');
+    const emptyState      = document.getElementById('jm-empty-state');
+    const resultsSection  = document.getElementById('jm-results-section');
+    const improveTopBtn   = document.getElementById('jm-improve-resume-top-btn');
+    const improveBtn      = document.getElementById('jm-improve-resume-btn');
+    const analyzeAgainBtn = document.getElementById('jm-analyze-again-btn');
+    const viewResumeBtn   = document.getElementById('jm-view-resume-btn');
+    const viewResumeBot   = document.getElementById('jm-view-resume-bottom-btn');
+
+    if (!analyzeBtn || !jdDescInput) return;
+
+    let activeResume = null;
+    let isMatching = false;
+
+    function syncResumeSelector() {
+        if (!uploadedResumes.length) {
+            selectWrap?.classList.add('hidden');
+            selectedCard?.classList.add('hidden');
+            noResumeBox?.classList.remove('hidden');
+            activeResume = null;
+            return;
+        }
+
+        noResumeBox?.classList.add('hidden');
+        selectedCard?.classList.remove('hidden');
+
+        if (uploadedResumes.length > 1 && selectWrap && resumeSelect) {
+            selectWrap.classList.remove('hidden');
+            resumeSelect.innerHTML = uploadedResumes.map((r, idx) =>
+                `<option value="${idx}" ${r === activeResume ? 'selected' : ''}>${escapeHtml(r.filename)} (${r.page_count}p)</option>`
+            ).join('');
+        } else {
+            selectWrap?.classList.add('hidden');
+        }
+
+        if (activeResume) {
+            if (selectedName) selectedName.textContent = activeResume.filename;
+            if (selectedMeta) selectedMeta.textContent = `${activeResume.page_count} page(s) · ${Number(activeResume.character_count || 0).toLocaleString()} chars`;
+        }
+    }
+
+    function registerResume(rec) {
+        if (!rec || (!rec.resume_id && !rec.extracted_text)) return;
+        const existingIdx = uploadedResumes.findIndex(r => r.resume_id && r.resume_id === rec.resume_id);
+        if (existingIdx >= 0) {
+            uploadedResumes[existingIdx] = rec;
+            activeResume = rec;
+        } else {
+            uploadedResumes.unshift(rec);
+            activeResume = rec;
+        }
+        syncResumeSelector();
+    }
+
+    // Expose shared session registry so uploads in Resume Intelligence auto-appear here
+    window.HireAIResumes = { register: registerResume };
+
+    resumeSelect?.addEventListener('change', () => {
+        const idx = Number(resumeSelect.value);
+        if (uploadedResumes[idx]) {
+            activeResume = uploadedResumes[idx];
+            syncResumeSelector();
+        }
+    });
+
+    const openPicker = () => fileInput?.click();
+    uploadBtn?.addEventListener('click', openPicker);
+    uploadAnother?.addEventListener('click', openPicker);
+
+    fileInput?.addEventListener('change', async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        uploadErr?.classList.add('hidden');
+
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            if (uploadErrText) uploadErrText.textContent = 'Only PDF (.pdf) resumes are supported.';
+            uploadErr?.classList.remove('hidden');
+            fileInput.value = '';
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            if (uploadErrText) uploadErrText.textContent = 'File exceeds the 5 MB maximum limit.';
+            uploadErr?.classList.remove('hidden');
+            fileInput.value = '';
+            return;
+        }
+
+        const fd = new FormData();
+        fd.append('resume', file);
+        showToast('Uploading & extracting PDF resume…', 'info', 2200);
+
+        try {
+            const res = await fetch('/api/resume/upload', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                if (uploadErrText) uploadErrText.textContent = data?.error || 'Failed to extract PDF resume.';
+                uploadErr?.classList.remove('hidden');
+                return;
+            }
+            registerResume({
+                resume_id: data.resume_id,
+                filename: data.filename || file.name,
+                page_count: data.page_count ?? 0,
+                character_count: data.character_count ?? 0,
+                extracted_text: data.extracted_text || ''
+            });
+            showToast(`Loaded ${data.filename || file.name}`, 'success');
+        } catch {
+            if (uploadErrText) uploadErrText.textContent = 'Could not reach upload endpoint.';
+            uploadErr?.classList.remove('hidden');
+        } finally {
+            fileInput.value = '';
+        }
+    });
+
+    function renderSkillCards(containerId, items, mode) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        if (!items || !items.length) {
+            el.innerHTML = `<p class="ai-empty-note">None in this category.</p>`;
+            return;
+        }
+        el.innerHTML = `<div class="gap-item-list">${items.map(item => {
+            const impCls = item.importance === 'required' ? 'jm-imp-required' : 'jm-imp-preferred';
+            const statusBadge = mode === 'exact'
+                ? `<span class="gap-status-badge" style="background:var(--hired-bg);color:var(--hired-text);">Exact Match</span>`
+                : mode === 'partial'
+                    ? `<span class="gap-status-badge ${item.status === 'related' ? 'gap-unverif' : 'gap-partial'}">${item.status === 'related' ? 'Related Skill' : 'Listed Only'}</span>`
+                    : `<span class="gap-status-badge gap-absent">Not Demonstrated</span>`;
+            const evHtml = Array.isArray(item.evidence) && item.evidence.length
+                ? `<span class="jm-skill-evidence">Evidence: ${item.evidence.map(escapeHtml).join(' · ')}</span>`
+                : '';
+            return `
+                <div class="gap-item">
+                    <div class="gap-item-head">
+                        <span class="gap-skill-name">${escapeHtml(item.requirement)}</span>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                            <span class="jm-imp-badge ${impCls}">${escapeHtml(item.importance)}</span>
+                            ${statusBadge}
+                        </div>
+                    </div>
+                    <span class="gap-explanation">${escapeHtml(item.explanation)}</span>
+                    ${evHtml}
+                </div>
+            `;
+        }).join('')}</div>`;
+    }
+
+    function renderBulletList(containerId, items, emptyMsg) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = Array.isArray(items) && items.length
+            ? `<ul class="ai-bullet-list">${items.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
+            : `<p class="ai-empty-note">${escapeHtml(emptyMsg)}</p>`;
+    }
+
+    function renderJobMatchResults(data) {
+        const heading = document.getElementById('jm-role-heading');
+        if (heading) {
+            heading.textContent = data.company_name
+                ? `${data.job_title} · ${data.company_name}`
+                : (data.job_title || 'Target Role');
+        }
+
+        const scoreEl = document.getElementById('jm-score-value');
+        if (scoreEl) scoreEl.textContent = `${data.match_score ?? 0}%`;
+
+        const discEl = document.getElementById('jm-disclaimer');
+        if (discEl) discEl.textContent = data.scoring_breakdown?.disclaimer || '';
+
+        const barsEl = document.getElementById('jm-breakdown-bars');
+        if (barsEl && data.scoring_breakdown?.components) {
+            const c = data.scoring_breakdown.components;
+            const rows = [
+                {
+                    label: `Required Skills (${c.required_skills.effective_weight_pct}% weight)`,
+                    pct: c.required_skills.component_score_pct,
+                    note: `${c.required_skills.exact_count} exact, ${c.required_skills.partial_or_related_count} partial/related of ${c.required_skills.total_count}.`
+                }
+            ];
+            if (c.preferred_skills.total_count > 0) {
+                rows.push({
+                    label: `Preferred Skills (${c.preferred_skills.effective_weight_pct}% weight)`,
+                    pct: c.preferred_skills.component_score_pct ?? 0,
+                    note: `${c.preferred_skills.exact_count} exact, ${c.preferred_skills.partial_or_related_count} partial/related of ${c.preferred_skills.total_count}.`
+                });
+            }
+            rows.push({
+                label: `Experience & Projects (${c.experience_projects.effective_weight_pct}% weight)`,
+                pct: c.experience_projects.component_score_pct,
+                note: data.scoring_breakdown.weight_redistributed
+                    ? 'No preferred skills in JD; weights redistributed automatically.'
+                    : 'Weighted evidence across work, internships, and projects.'
+            });
+
+            barsEl.innerHTML = rows.map(r => `
+                <div class="criteria-row">
+                    <div class="criteria-row-head"><span>${escapeHtml(r.label)}</span><span>${r.pct}%</span></div>
+                    <div class="criteria-track"><div class="criteria-fill" style="width:${Math.min(100, Math.max(0, r.pct))}%"></div></div>
+                    <span class="criteria-note">${escapeHtml(r.note)}</span>
+                </div>
+            `).join('');
+        }
+
+        const matched = data.matched_skills || [];
+        const partial = data.partially_matched_skills || [];
+        const missing = data.not_demonstrated_skills || [];
+
+        const setCount = (id, n) => { const e = document.getElementById(id); if (e) e.textContent = String(n); };
+        setCount('jm-matched-count', matched.length);
+        setCount('jm-partial-count', partial.length);
+        setCount('jm-missing-count', missing.length);
+
+        renderSkillCards('jm-matched-list', matched, 'exact');
+        renderSkillCards('jm-partial-list', partial, 'partial');
+        renderSkillCards('jm-missing-list', missing, 'missing');
+
+        // Experience analysis
+        const expEl = document.getElementById('jm-exp-analysis');
+        if (expEl && data.experience_analysis) {
+            const ea = data.experience_analysis;
+            const unv = Array.isArray(ea.unverified_items) && ea.unverified_items.length
+                ? `<div class="ai-skill-group-title" style="margin-top:10px;">Unverified / Unknown Details</div><ul class="ai-bullet-list">${ea.unverified_items.map(u => `<li>${escapeHtml(u)}</li>`).join('')}</ul>`
+                : '';
+            expEl.innerHTML = `
+                <p class="ai-entry-desc">${escapeHtml(ea.summary || '')}</p>
+                <div class="ai-kv-list" style="margin-top:10px;">
+                    <div class="ai-kv-row"><span class="ai-kv-label">Full-Time Roles</span><span class="ai-kv-val">${ea.full_time_roles_count} (${ea.relevant_full_time_roles} relevant)</span></div>
+                    <div class="ai-kv-row"><span class="ai-kv-label">Internships</span><span class="ai-kv-val">${ea.internships_count} (${ea.relevant_internships} relevant)</span></div>
+                    <div class="ai-kv-row"><span class="ai-kv-label">Education Alignment</span><span class="ai-kv-val">${escapeHtml(String(ea.education_status || 'unknown').replace(/_/g, ' '))}</span></div>
+                </div>
+                ${unv}
+            `;
+        }
+
+        // Project analysis
+        const projEl = document.getElementById('jm-proj-analysis');
+        if (projEl && data.project_analysis) {
+            const pa = data.project_analysis;
+            const rel = pa.relevant_projects || [];
+            projEl.innerHTML = rel.length
+                ? `<div class="ai-entry-list">${rel.map(p => `
+                    <div class="ai-entry-item">
+                        <div class="ai-entry-top">
+                            <span class="ai-entry-title">${escapeHtml(p.name)}</span>
+                            <span class="soft-tag ${p.has_sufficient_detail ? 'tag-mint' : 'tag-pink'}">${p.has_sufficient_detail ? 'Clear Detail' : 'Brief Description'}</span>
+                        </div>
+                        <div class="ai-chip-wrap" style="margin-top:6px;">${(p.matched_technologies || []).map(t => `<span class="ai-chip ai-chip-blue">${escapeHtml(t)}</span>`).join('')}</div>
+                    </div>
+                `).join('')}</div>`
+                : `<p class="ai-empty-note">No candidate projects matched the target job technologies.</p>`;
+        }
+
+        // AI Explanations
+        const aiBadge = document.getElementById('jm-ai-status-badge');
+        if (aiBadge) {
+            aiBadge.textContent = data.ai_explanation_available
+                ? 'AI Explanations Active'
+                : 'Python-Only Mode (AI Unavailable)';
+        }
+
+        renderBulletList('jm-strengths-list', data.strengths, 'No strengths identified.');
+        renderBulletList('jm-gaps-list', [...(data.main_skill_gaps || []), ...(data.weak_sections || [])], 'No major gaps flagged.');
+        renderBulletList('jm-recommendations-list', data.recommendations, 'No recommendations generated.');
+        renderBulletList('jm-questions-list', data.confirmation_questions, 'No confirmation questions needed.');
+
+        emptyState?.classList.add('hidden');
+        resultsSection?.classList.remove('hidden');
+        improveTopBtn?.classList.remove('hidden');
+    }
+
+    analyzeBtn.addEventListener('click', async () => {
+        if (isMatching) return;
+        errAlert?.classList.add('hidden');
+
+        if (!activeResume) {
+            if (errText) errText.textContent = 'Please upload or select a candidate PDF resume first.';
+            errAlert?.classList.remove('hidden');
+            return;
+        }
+        const jdText = (jdDescInput.value || '').trim();
+        if (!jdText) {
+            if (errText) errText.textContent = 'Please paste a target job description before analyzing.';
+            errAlert?.classList.remove('hidden');
+            return;
+        }
+
+        isMatching = true;
+        analyzeBtn.disabled = true;
+        analyzeBtn.querySelector('.jm-btn-label')?.classList.add('hidden');
+        analyzeBtn.querySelector('.jm-btn-loader')?.classList.remove('hidden');
+        emptyState?.classList.add('hidden');
+        resultsSection?.classList.add('hidden');
+        loadingState?.classList.remove('hidden');
+
+        try {
+            const res = await fetch('/api/resume/match', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    resume_id: activeResume.resume_id,
+                    resume_text: activeResume.extracted_text,
+                    job_title: (jdTitleInput?.value || '').trim(),
+                    job_description: jdText
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                const msg = data?.error || 'Unable to analyze job match.';
+                if (errText) errText.textContent = msg;
+                errAlert?.classList.remove('hidden');
+                emptyState?.classList.remove('hidden');
+                showToast(msg, 'error', 4200);
+                return;
+            }
+            renderJobMatchResults(data);
+            showToast(`Job match complete: ${data.match_score}% alignment`, 'success');
+        } catch {
+            const msg = 'Could not reach the /api/resume/match endpoint.';
+            if (errText) errText.textContent = msg;
+            errAlert?.classList.remove('hidden');
+            emptyState?.classList.remove('hidden');
+            showToast(msg, 'error', 4200);
+        } finally {
+            isMatching = false;
+            analyzeBtn.disabled = false;
+            analyzeBtn.querySelector('.jm-btn-label')?.classList.remove('hidden');
+            analyzeBtn.querySelector('.jm-btn-loader')?.classList.add('hidden');
+            loadingState?.classList.add('hidden');
+        }
+    });
+
+    clearBtn?.addEventListener('click', () => {
+        if (jdTitleInput) jdTitleInput.value = '';
+        if (jdDescInput) jdDescInput.value = '';
+        errAlert?.classList.add('hidden');
+        resultsSection?.classList.add('hidden');
+        improveTopBtn?.classList.add('hidden');
+        emptyState?.classList.remove('hidden');
+    });
+
+    analyzeAgainBtn?.addEventListener('click', () => {
+        jdDescInput?.focus();
+        jdDescInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    const goToResumeIntelligence = () => {
+        const riTitle = document.getElementById('jd-job-title');
+        const riDesc  = document.getElementById('jd-description');
+        if (riTitle && jdTitleInput?.value) riTitle.value = jdTitleInput.value;
+        if (riDesc && jdDescInput?.value)   riDesc.value  = jdDescInput.value;
+        navigateTo('resume');
+    };
+
+    improveBtn?.addEventListener('click', goToResumeIntelligence);
+    improveTopBtn?.addEventListener('click', goToResumeIntelligence);
+    viewResumeBtn?.addEventListener('click', () => navigateTo('resume'));
+    viewResumeBot?.addEventListener('click', () => navigateTo('resume'));
+})();
+
+/* ══════════════════════════════════════════════════
+   10. BOOTSTRAP
 ══════════════════════════════════════════════════ */
 initCharts();
 syncAllViews();

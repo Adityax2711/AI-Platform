@@ -253,15 +253,18 @@ class JobDescriptionProfile(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     job_title: Optional[str] = None
+    company_name: Optional[str] = None
     required_skills: List[str] = Field(default_factory=list)
     preferred_skills: List[str] = Field(default_factory=list)
+    required_soft_skills: List[str] = Field(default_factory=list)
+    preferred_soft_skills: List[str] = Field(default_factory=list)
     education_requirements: List[str] = Field(default_factory=list)
     experience_requirements: Optional[str] = None
     responsibilities: List[str] = Field(default_factory=list)
     technologies: List[str] = Field(default_factory=list)
     keywords: List[str] = Field(default_factory=list)
 
-    @field_validator("job_title", "experience_requirements", mode="before")
+    @field_validator("job_title", "company_name", "experience_requirements", mode="before")
     @classmethod
     def clean_jd_scalars(cls, value: Any) -> Optional[str]:
         return _normalize_optional_str(value)
@@ -269,6 +272,8 @@ class JobDescriptionProfile(BaseModel):
     @field_validator(
         "required_skills",
         "preferred_skills",
+        "required_soft_skills",
+        "preferred_soft_skills",
         "education_requirements",
         "responsibilities",
         "technologies",
@@ -277,6 +282,46 @@ class JobDescriptionProfile(BaseModel):
     )
     @classmethod
     def clean_jd_lists(cls, value: Any) -> List[str]:
+        return _dedupe_str_list(value)
+
+
+class SkillMatchRequirement(BaseModel):
+    """Single requirement evaluated by the Python skill matching engine."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    requirement: str
+    category: Literal["technical", "soft", "tool"] = "technical"
+    importance: Literal["required", "preferred"] = "required"
+    status: Literal["exact", "related", "partial", "not_demonstrated"] = "not_demonstrated"
+    credit: float = Field(default=0.0, ge=0.0, le=1.0)
+    evidence: List[str] = Field(default_factory=list)
+    explanation: str = ""
+
+
+class MatchAIExplanation(BaseModel):
+    """Grounded AI narrative explaining Python matching results without altering the score."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    strengths: List[str] = Field(default_factory=list)
+    main_skill_gaps: List[str] = Field(default_factory=list)
+    relevant_projects: List[str] = Field(default_factory=list)
+    weak_sections: List[str] = Field(default_factory=list)
+    recommendations: List[str] = Field(default_factory=list)
+    confirmation_questions: List[str] = Field(default_factory=list)
+
+    @field_validator(
+        "strengths",
+        "main_skill_gaps",
+        "relevant_projects",
+        "weak_sections",
+        "recommendations",
+        "confirmation_questions",
+        mode="before",
+    )
+    @classmethod
+    def clean_explanation_lists(cls, value: Any) -> List[str]:
         return _dedupe_str_list(value)
 
 

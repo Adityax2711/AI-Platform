@@ -96,7 +96,7 @@
                             <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>
                         </svg>
                         <span>Job Matching</span>
-                        <span class="nav-meta-soon">Soon</span>
+                        <span class="nav-dot-live" title="AI Job Matching active"></span>
                     </button>
                     <button class="nav-item" data-nav="explainable">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -1040,31 +1040,246 @@
                 </section>
 
                 <!-- ═══════════════════════════════════════════════
-                     VIEW 4: JOB MATCHING (COMING SOON)
+                     VIEW 4: JOB MATCHING (FEATURE 2 — LIVE AI MATCHING)
                 ═══════════════════════════════════════════════ -->
-                <section class="view-section" id="view-matching" data-title="Job Matching" data-subtitle="Semantic alignment between candidate profiles and job descriptions">
-                    <div class="coming-soon-hero cs-blue">
-                        <div class="cs-badge">Coming Soon</div>
-                        <h2>Job Description Matching</h2>
-                        <p>Compare candidate profiles against open job descriptions using semantic embeddings to calculate role fit and highlight missing requirements.</p>
+                <section class="view-section" id="view-matching" data-title="Job Matching" data-subtitle="Evidence-based resume-to-job alignment with explainable Python scoring">
+
+                    <!-- Compact Editorial Header -->
+                    <div class="editorial-welcome">
+                        <div class="welcome-copy">
+                            <div class="workspace-meta">
+                                <span class="workspace-meta-item">
+                                    <span class="status-dot"></span>
+                                    70 / 20 / 10 Python Scoring
+                                </span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">Skill Normalization &amp; Aliases</span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">Grounded AI Explanations</span>
+                            </div>
+                            <h2 class="welcome-title">AI Job Description Matching</h2>
+                            <p class="welcome-desc">Compare an uploaded candidate resume against a target job description to evaluate exact, related, and missing skills with transparent scoring.</p>
+                        </div>
+                        <div class="welcome-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="jm-view-resume-btn">View Resume</button>
+                            <button type="button" class="btn-primary btn-sm hidden" id="jm-improve-resume-top-btn">Improve Resume →</button>
+                        </div>
                     </div>
 
-                    <div class="cs-grid-3">
-                        <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-blue">Step 1</span>
-                            <h3>Ingest Job Description</h3>
-                            <p>Paste a role spec or import from your ATS to extract mandatory and preferred competencies.</p>
+                    <!-- A & B: Asymmetric Resume Selection (38%) + Job Description Input (62%) -->
+                    <div class="jm-input-grid">
+
+                        <!-- Left: Resume Selection & Direct PDF Upload -->
+                        <div class="editorial-panel jm-resume-panel">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">Candidate Resume</h3>
+                                    <p class="panel-subtitle">Select an uploaded resume or upload a new PDF</p>
+                                </div>
+                                <span class="soft-tag tag-lavender">PDF · Max 5 MB</span>
+                            </div>
+
+                            <input type="file" id="jm-file-input" accept=".pdf,application/pdf" class="sr-only">
+
+                            <!-- Session Uploaded Resumes Selector -->
+                            <div class="field-group hidden" id="jm-select-wrap">
+                                <label for="jm-resume-select">Uploaded Resumes in Session</label>
+                                <div class="select-control">
+                                    <select id="jm-resume-select"></select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <!-- Active Selected Resume Card -->
+                            <div class="selected-file-card hidden" id="jm-selected-card">
+                                <div class="selected-file-info">
+                                    <div class="pdf-file-badge" aria-hidden="true">PDF</div>
+                                    <div class="selected-file-meta">
+                                        <div class="selected-file-name" id="jm-selected-filename">—</div>
+                                        <div class="selected-file-size" id="jm-selected-meta">Ready for matching</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="text-action-btn primary-text" id="jm-upload-another-btn">Upload New</button>
+                            </div>
+
+                            <!-- Empty Upload Prompt (when no resume uploaded yet) -->
+                            <div class="editorial-empty compact-empty" id="jm-no-resume-box">
+                                <div class="editorial-empty-icon icon-violet">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                </div>
+                                <h4>No resume selected</h4>
+                                <p>Upload a candidate PDF resume here or use one already extracted in Resume Intelligence.</p>
+                                <button type="button" class="btn-secondary btn-sm" id="jm-upload-btn">Upload PDF Resume</button>
+                            </div>
+
+                            <div class="resume-error-alert hidden" id="jm-upload-error" role="alert">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                <span id="jm-upload-error-text"></span>
+                            </div>
                         </div>
-                        <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-violet">Step 2</span>
-                            <h3>Semantic Fit Scoring</h3>
-                            <p>Compute weighted compatibility across domain skills, seniority, and project complexity.</p>
+
+                        <!-- Right: Target Job Description Input -->
+                        <div class="editorial-panel jm-jd-panel">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">Target Job Description</h3>
+                                    <p class="panel-subtitle">Paste the role requirements, responsibilities, and qualifications</p>
+                                </div>
+                            </div>
+
+                            <div class="jd-fields">
+                                <div class="field-group">
+                                    <label for="jm-job-title">Job Title (Optional)</label>
+                                    <input type="text" id="jm-job-title" class="text-input" placeholder="e.g. Python Backend Developer, Data Scientist">
+                                </div>
+                                <div class="field-group">
+                                    <label for="jm-job-desc">Job Description</label>
+                                    <textarea id="jm-job-desc" class="textarea-input" rows="6" placeholder="Paste full job description including required skills, preferred skills, experience, education, and responsibilities..."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="resume-error-alert hidden" id="jm-error-alert" role="alert">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                <span id="jm-error-text"></span>
+                            </div>
+
+                            <div class="jm-input-actions">
+                                <button type="button" class="btn-secondary btn-sm" id="jm-clear-btn">Clear</button>
+                                <button type="button" class="btn-primary btn-sm" id="jm-analyze-btn">
+                                    <span class="jm-btn-label">Analyze Job Match</span>
+                                    <span class="jm-btn-loader hidden"><span class="spinner"></span><span>Analyzing Match…</span></span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-mint">Step 3</span>
-                            <h3>Ranked Shortlist</h3>
-                            <p>Surface top-matching applicants with clear alignment badges for hiring managers.</p>
+
+                    </div>
+
+                    <!-- Loading State -->
+                    <div class="editorial-panel hidden" id="jm-loading-state">
+                        <div class="resume-loading-state">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Evaluating resume against job requirements…</h4>
+                            <p>Extracting JD criteria, normalizing skills, computing weighted Python alignment, and generating grounded explanations.</p>
                         </div>
+                    </div>
+
+                    <!-- Empty State (Before First Run) -->
+                    <div class="editorial-panel" id="jm-empty-state">
+                        <div class="editorial-empty compact-empty">
+                            <div class="editorial-empty-icon icon-mint">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+                            </div>
+                            <h4>Ready to compare resume &amp; job description</h4>
+                            <p>Select or upload a PDF resume, paste a target job description above, and click <strong>Analyze Job Match</strong> to see exact matches, related skills, missing requirements, and recruiter-ready recommendations.</p>
+                        </div>
+                    </div>
+
+                    <!-- C, D, E: Full Job Match Results Dashboard -->
+                    <div class="jm-results-wrap hidden" id="jm-results-section">
+
+                        <!-- Top Results Band: Score & Weighted Breakdown (38%) + Skill Breakdown (62%) -->
+                        <div class="match-asymmetric-grid">
+
+                            <!-- Score & Weighted Methodology -->
+                            <div class="match-score-card">
+                                <div>
+                                    <span class="metric-kicker">Resume–Job Alignment Score</span>
+                                    <h3 class="jm-role-title" id="jm-role-heading">Target Role</h3>
+                                </div>
+                                <div class="match-score-row">
+                                    <span class="match-score-value" id="jm-score-value">0%</span>
+                                    <span class="match-band-pill" id="jm-score-type-pill">Python Weighted</span>
+                                </div>
+                                <div class="match-criteria-list" id="jm-breakdown-bars"></div>
+                                <p class="match-disclaimer" id="jm-disclaimer"></p>
+                            </div>
+
+                            <!-- Matched / Partial & Related / Not Demonstrated Skills -->
+                            <div class="match-details-col">
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-mint"></span>
+                                        <h4>Matched Skills (Exact Evidence)</h4>
+                                        <span class="ai-exp-pill" id="jm-matched-count">0</span>
+                                    </div>
+                                    <div id="jm-matched-list"></div>
+                                </div>
+
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-cyan"></span>
+                                        <h4>Partially Matched &amp; Related Skills</h4>
+                                        <span class="ai-exp-pill" id="jm-partial-count">0</span>
+                                    </div>
+                                    <div id="jm-partial-list"></div>
+                                </div>
+
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head">
+                                        <span class="section-dot dot-pink"></span>
+                                        <h4>Not Demonstrated in Resume</h4>
+                                        <span class="ai-exp-pill" id="jm-missing-count">0</span>
+                                    </div>
+                                    <div id="jm-missing-list"></div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- Experience & Project Relevance -->
+                        <div class="ai-profile-grid-2">
+                            <div class="editorial-panel">
+                                <div class="ai-section-head">
+                                    <span class="section-dot dot-violet"></span>
+                                    <h4>Experience &amp; Education Relevance</h4>
+                                </div>
+                                <div id="jm-exp-analysis"></div>
+                            </div>
+                            <div class="editorial-panel">
+                                <div class="ai-section-head">
+                                    <span class="section-dot dot-mint"></span>
+                                    <h4>Project Relevance &amp; Evidence</h4>
+                                </div>
+                                <div id="jm-proj-analysis"></div>
+                            </div>
+                        </div>
+
+                        <!-- D: AI Recommendations & Confirmation Questions -->
+                        <div class="editorial-panel" id="jm-ai-panel">
+                            <div class="panel-header compact-header">
+                                <div>
+                                    <h3 class="panel-title">AI Insights &amp; Recommendations</h3>
+                                    <p class="panel-subtitle">Grounded strictly in Python matching results—score is never modified by AI</p>
+                                </div>
+                                <span class="soft-tag tag-violet" id="jm-ai-status-badge">AI Explanations Active</span>
+                            </div>
+                            <div class="ai-profile-grid-2">
+                                <div class="ai-section-card ai-card-blue">
+                                    <div class="ai-section-head"><span class="section-dot dot-mint"></span><h4>Candidate Strengths</h4></div>
+                                    <div id="jm-strengths-list"></div>
+                                </div>
+                                <div class="ai-section-card ai-card-lavender">
+                                    <div class="ai-section-head"><span class="section-dot dot-pink"></span><h4>Main Skill Gaps &amp; Weak Sections</h4></div>
+                                    <div id="jm-gaps-list"></div>
+                                </div>
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head"><span class="section-dot dot-violet"></span><h4>Resume Improvement Suggestions</h4></div>
+                                    <div id="jm-recommendations-list"></div>
+                                </div>
+                                <div class="ai-section-card">
+                                    <div class="ai-section-head"><span class="section-dot dot-cyan"></span><h4>Questions for Candidate Confirmation</h4></div>
+                                    <div id="jm-questions-list"></div>
+                                </div>
+                            </div>
+
+                            <!-- E: Bottom Actions -->
+                            <div class="jm-footer-actions">
+                                <button type="button" class="btn-secondary btn-sm" id="jm-analyze-again-btn">Analyze Again</button>
+                                <button type="button" class="btn-secondary btn-sm" id="jm-view-resume-bottom-btn">View Resume</button>
+                                <button type="button" class="btn-primary btn-sm" id="jm-improve-resume-btn">Improve Resume with AI →</button>
+                            </div>
+                        </div>
+
                     </div>
                 </section>
 
