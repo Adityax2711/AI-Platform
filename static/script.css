@@ -3742,6 +3742,40 @@ select:focus {
     .sg-extract-controls { grid-template-columns: 1fr; }
 }
 
+/* Phase 3: Deterministic Skill Gap Report */
+.sg-honesty-banner {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #FFF9EB;
+    border: 1px solid #F2D694;
+    color: #6B4E0E;
+    font-size: 0.82rem;
+    line-height: 1.5;
+}
+
+.sg-ai-expl-box {
+    padding: 15px 18px;
+    border-radius: 14px;
+    background: linear-gradient(155deg, #FFFFFF 0%, rgba(244, 241, 255, 0.65) 100%);
+    border: 1px solid rgba(185, 167, 255, 0.5);
+}
+
+.sg-sev-pill {
+    display: inline-flex;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sg-sev-meets    { background: #E6F7F0; color: #1E6D50; }
+.sg-sev-low      { background: #EEF3FF; color: #2B56A8; }
+.sg-sev-moderate { background: #FFF6E5; color: #8A5B0C; }
+.sg-sev-critical { background: #FDECEF; color: #9F2A47; }
+.sg-sev-missing  { background: #F1F3F9; color: #546480; }
+.sg-sev-assess   { background: #F4F1FF; color: #5B43BE; }
+
 /* Live Mock Interview Room */
 .iv-room-active {
     display: flex;

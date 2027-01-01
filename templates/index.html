@@ -1452,6 +1452,135 @@
                         </div>
                     </div>
 
+                    <!-- PHASE 3: DETERMINISTIC SKILL GAP ANALYSIS REPORT -->
+                    <div class="editorial-panel sg-extract-panel" id="sg-gap-panel">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Deterministic Skill Gap Analysis</h3>
+                                <p class="panel-subtitle">Phase 3 · Compares Phase 2 evidence profiles against Phase 1 benchmarks (verified proficiency only)</p>
+                            </div>
+                            <span class="soft-tag tag-mint">Deterministic Python Math</span>
+                        </div>
+
+                        <div class="sg-extract-controls">
+                            <div class="field-group">
+                                <label for="sg-gap-candidate-select">Analyzed Candidate Profile</label>
+                                <div class="select-control">
+                                    <select id="sg-gap-candidate-select">
+                                        <option value="">Extract a resume first…</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-gap-role-select">Target Job Role</label>
+                                <div class="select-control">
+                                    <select id="sg-gap-role-select">
+                                        <option value="">Loading roles…</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-gap-seniority-select">Target Seniority</label>
+                                <div class="select-control">
+                                    <select id="sg-gap-seniority-select">
+                                        <option value="Fresher / Graduate">Fresher / Graduate</option>
+                                        <option value="Junior" selected>Junior</option>
+                                        <option value="Mid-Level">Mid-Level</option>
+                                        <option value="Senior">Senior</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="sg-extract-actions">
+                                <button type="button" class="btn-primary btn-sm" id="sg-analyze-btn">
+                                    <span class="sg-an-label">Analyze Skill Gap</span>
+                                    <span class="sg-an-loader hidden"><span class="spinner"></span><span>Analyzing…</span></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="resume-error-alert hidden" id="sg-gap-error-box" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span id="sg-gap-error-text"></span>
+                        </div>
+
+                        <div class="resume-loading-state hidden" id="sg-gap-loading">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Running deterministic skill gap analysis…</h4>
+                            <p>Matching canonical skills, separating verified proficiency from resume evidence, and generating explanation.</p>
+                        </div>
+
+                        <div class="editorial-empty compact-empty" id="sg-gap-empty">
+                            <h4>No gap analysis report yet</h4>
+                            <p>Extract a candidate resume in Phase 2 above, then select the candidate, target role, and seniority and click <strong>Analyze Skill Gap</strong>.</p>
+                        </div>
+
+                        <div class="sg-ext-results hidden" id="sg-gap-results">
+                            <div class="sg-honesty-banner hidden" id="sg-gap-honesty-banner">
+                                <strong>Insufficient Verified Proficiency Data:</strong> Resume mentions and project descriptions are <em>not</em> verified proficiency scores. Verified Skill Match is intentionally shown as <strong>Not Verified</strong> (not fabricated). Resume Evidence Coverage is reported separately below.
+                            </div>
+
+                            <div class="sg-summary-grid">
+                                <div class="sg-stat-card sg-stat-violet">
+                                    <span class="sg-stat-label">Verified Skill Match</span>
+                                    <strong class="sg-stat-value" id="sg-gap-score">Not Verified</strong>
+                                    <span class="sg-stat-sub" id="sg-gap-eval-w">0% benchmark weight verified</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-blue">
+                                    <span class="sg-stat-label">Resume Evidence Coverage</span>
+                                    <strong class="sg-stat-value" id="sg-gap-evcov">0%</strong>
+                                    <span class="sg-stat-sub">Evidence only — not proficiency</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-mint">
+                                    <span class="sg-stat-label">Meets / Low / Mod / Crit</span>
+                                    <strong class="sg-stat-value" id="sg-gap-counts">0 / 0 / 0 / 0</strong>
+                                    <span class="sg-stat-sub">Verified proficiency outcomes</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-neutral">
+                                    <span class="sg-stat-label">Missing / Unverified</span>
+                                    <strong class="sg-stat-value" id="sg-gap-unver-counts">0 / 0</strong>
+                                    <span class="sg-stat-sub">Never flagged as Critical</span>
+                                </div>
+                            </div>
+
+                            <div class="sg-ai-expl-box hidden" id="sg-gap-ai-box">
+                                <div class="ai-section-head"><span class="section-dot dot-violet"></span><h4>AI Explanation (Read-Only Over Deterministic Results)</h4></div>
+                                <p class="ai-entry-desc" id="sg-gap-ai-strengths"></p>
+                                <p class="ai-entry-desc" id="sg-gap-ai-gaps" style="margin-top:6px;"></p>
+                                <div id="sg-gap-ai-assess" style="margin-top:6px;"></div>
+                                <p class="sg-orig-term" id="sg-gap-ai-note" style="margin-top:6px;"></p>
+                            </div>
+
+                            <div class="table-scroll">
+                                <table class="data-table sg-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Skill</th>
+                                            <th>Type / Wt</th>
+                                            <th>Required</th>
+                                            <th>Candidate Prof.</th>
+                                            <th>Evidence State</th>
+                                            <th>Gap</th>
+                                            <th>Severity</th>
+                                            <th>Evidence &amp; Source</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sg-gap-table-body"></tbody>
+                                </table>
+                            </div>
+
+                            <div class="sg-unmatched-wrap hidden" id="sg-gap-additional-wrap">
+                                <div class="ai-skill-group-title">Additional Candidate Skills (Outside Target Role Benchmark)</div>
+                                <div class="ai-chip-wrap" id="sg-gap-additional-chips"></div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- PHASE 1: ROLE COMPETENCY BENCHMARK EXPLORER -->
                     <div class="editorial-panel sg-controls-panel">
                         <div class="panel-header compact-header">
@@ -1577,14 +1706,14 @@
                     <!-- Upcoming Phases (Clearly Marked) -->
                     <div class="cs-grid-2">
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-pink">Coming in Phase 3</span>
-                            <h3>Deterministic Gap Score &amp; Severity Tagging</h3>
-                            <p>Compare Phase 2 candidate skill profiles against Phase 1 role benchmarks to compute gap severity without AI guesswork.</p>
+                            <span class="soft-tag tag-lavender">Coming in Phase 4</span>
+                            <h3>90-Day Learning Roadmap &amp; Resources</h3>
+                            <p>Generate targeted upskilling plans, curated learning resources, and course integrations once verified gaps are confirmed.</p>
                         </div>
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-lavender">Coming in Phase 4</span>
-                            <h3>AI Upskilling &amp; 90-Day Plan</h3>
-                            <p>Generate tailored learning roadmaps and milestone tracking once gap analysis is active.</p>
+                            <span class="soft-tag tag-cyan">Coming in Phase 4</span>
+                            <h3>Skill Progress Tracking &amp; Assessments</h3>
+                            <p>Record verified assessment results and track recruiter-approved progress over time.</p>
                         </div>
                     </div>
                 </section>

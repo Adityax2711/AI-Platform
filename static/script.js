@@ -4436,6 +4436,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             renderProfile(data.profile);
             await loadExtractionHistory();
             if (histSel) histSel.value = data.extraction_id;
+            if (typeof window.HireAIRefreshGapSelectors === 'function') window.HireAIRefreshGapSelectors();
             showToast(`Extracted ${data.extracted_skill_count} evidence-backed skills`, 'success');
         } catch {
             showExtError('Network error calling /api/skill-gap/extract.');
@@ -4471,7 +4472,224 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         syncResumeDropdown();
         loadExtractionHistory();
         if (typeof origLoader === 'function') origLoader();
+        if (typeof window.HireAIRefreshGapSelectors === 'function') window.HireAIRefreshGapSelectors();
     };
+})();
+
+/* ══════════════════════════════════════════════════
+   10D. SKILL GAP ANALYSIS — PHASE 3 DETERMINISTIC GAP REPORT
+══════════════════════════════════════════════════ */
+(function initSkillGapPhase3() {
+    const candSel        = document.getElementById('sg-gap-candidate-select');
+    const roleSel        = document.getElementById('sg-gap-role-select');
+    const senSel         = document.getElementById('sg-gap-seniority-select');
+    const analyzeBtn     = document.getElementById('sg-analyze-btn');
+    const errBox         = document.getElementById('sg-gap-error-box');
+    const errText        = document.getElementById('sg-gap-error-text');
+    const loadingBox     = document.getElementById('sg-gap-loading');
+    const emptyBox       = document.getElementById('sg-gap-empty');
+    const resultsBox     = document.getElementById('sg-gap-results');
+    const honestyBanner  = document.getElementById('sg-gap-honesty-banner');
+    const aiBox          = document.getElementById('sg-gap-ai-box');
+    const tbody          = document.getElementById('sg-gap-table-body');
+    const addWrap        = document.getElementById('sg-gap-additional-wrap');
+    const addChips       = document.getElementById('sg-gap-additional-chips');
+
+    if (!candSel || !roleSel || !analyzeBtn || !tbody) return;
+
+    let isAnalyzing = false;
+
+    function showErr(msg) {
+        if (errText) errText.textContent = msg;
+        errBox?.classList.remove('hidden');
+    }
+
+    function clearErr() {
+        errBox?.classList.add('hidden');
+    }
+
+    async function refreshGapSelectors() {
+        try {
+            const [rExt, rRoles] = await Promise.all([
+                fetch('/api/skill-gap/extractions'),
+                fetch('/api/skill-gap/roles'),
+            ]);
+            const dExt = await rExt.json();
+            const dRoles = await rRoles.json();
+
+            if (rExt.ok && dExt.success && Array.isArray(dExt.extractions)) {
+                const seen = new Set();
+                const uniqueCands = [];
+                dExt.extractions.forEach(item => {
+                    if (!seen.has(item.candidate_id)) {
+                        seen.add(item.candidate_id);
+                        uniqueCands.push(item);
+                    }
+                });
+                const prev = candSel.value;
+                candSel.innerHTML = uniqueCands.length
+                    ? uniqueCands.map(c => `<option value="${escapeHtml(c.candidate_id)}">${escapeHtml(c.candidate_id)} (${escapeHtml(c.source_filename || 'resume')})</option>`).join('')
+                    : `<option value="">Extract a resume first…</option>`;
+                if (prev && uniqueCands.some(c => c.candidate_id === prev)) candSel.value = prev;
+            }
+
+            if (rRoles.ok && dRoles.success && Array.isArray(dRoles.roles)) {
+                const activeRoles = dRoles.roles.filter(r => !r.is_custom && r.benchmarks_available);
+                const prevR = roleSel.value;
+                roleSel.innerHTML = activeRoles.map(r =>
+                    `<option value="${escapeHtml(r.role_id)}">${escapeHtml(r.role_name)}</option>`
+                ).join('');
+                if (prevR && activeRoles.some(r => r.role_id === prevR)) roleSel.value = prevR;
+                else if (activeRoles.some(r => r.role_id === 'ai_engineer')) roleSel.value = 'ai_engineer';
+            }
+        } catch {}
+    }
+
+    function severityClass(sev) {
+        const s = String(sev || '').toLowerCase();
+        if (s === 'meets') return 'sg-sev-meets';
+        if (s === 'low') return 'sg-sev-low';
+        if (s === 'moderate') return 'sg-sev-moderate';
+        if (s === 'critical') return 'sg-sev-critical';
+        if (s.includes('missing')) return 'sg-sev-missing';
+        return 'sg-sev-assess';
+    }
+
+    function renderGapReport(report) {
+        if (!report) return;
+        const setText = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        const hasScore = report.overall_verified_match_pct !== null && report.overall_verified_match_pct !== undefined;
+
+        setText('sg-gap-score', hasScore ? `${report.overall_verified_match_pct}%` : 'Not Verified');
+        setText('sg-gap-eval-w', `${report.evaluated_weight_pct ?? 0}% of benchmark weight verified`);
+        setText('sg-gap-evcov', `${report.evidence_coverage_pct ?? 0}%`);
+        setText(
+            'sg-gap-counts',
+            `${(report.meets_expectations || []).length} / ${(report.low_gaps || []).length} / ${(report.moderate_gaps || []).length} / ${(report.critical_gaps || []).length}`
+        );
+        setText(
+            'sg-gap-unver-counts',
+            `${(report.missing_skills || []).length} / ${(report.unverified_skills || []).length}`
+        );
+
+        honestyBanner?.classList.toggle('hidden', hasScore);
+
+        if (aiBox) {
+            const expl = report.ai_explanation;
+            if (expl && (expl.strengths_summary || expl.verified_gaps_summary || (expl.unverified_areas_to_assess || []).length)) {
+                setText('sg-gap-ai-strengths', expl.strengths_summary ? `Strengths: ${expl.strengths_summary}` : '');
+                setText('sg-gap-ai-gaps', expl.verified_gaps_summary ? `Verified Gaps: ${expl.verified_gaps_summary}` : '');
+                const assessEl = document.getElementById('sg-gap-ai-assess');
+                if (assessEl) {
+                    const areas = expl.unverified_areas_to_assess || [];
+                    assessEl.innerHTML = areas.length
+                        ? `<div class="ai-chip-wrap">${areas.map(a => `<span class="ai-chip ai-chip-violet">Assess: ${escapeHtml(a)}</span>`).join('')}</div>`
+                        : '';
+                }
+                setText('sg-gap-ai-note', expl.role_relevance_notes || '');
+                aiBox.classList.remove('hidden');
+            } else {
+                aiBox.classList.add('hidden');
+            }
+        }
+
+        const rows = Array.isArray(report.skill_comparison) ? report.skill_comparison : [];
+        tbody.innerHTML = rows.map(r => {
+            const candTxt = r.candidate_proficiency !== null && r.candidate_proficiency !== undefined
+                ? `${r.candidate_proficiency}/5 (${escapeHtml(r.candidate_proficiency_label || '')})`
+                : `<span class="sg-orig-term">Not verified</span>`;
+            const gapTxt = r.gap !== null && r.gap !== undefined ? String(r.gap) : '—';
+            const evHtml = r.evidence_text
+                ? `<div class="sg-ev-snippet">${escapeHtml(r.evidence_text)}${r.source_location ? `<div><span class="sg-ev-loc">${escapeHtml(r.source_location)}</span></div>` : ''}</div>`
+                : `<span class="sg-orig-term">${escapeHtml(r.assessment_source || 'No evidence')}</span>`;
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(r.skill_name)}</strong>${r.candidate_original_skill && r.candidate_original_skill.toLowerCase() !== r.skill_name.toLowerCase() ? `<span class="sg-orig-term">From: "${escapeHtml(r.candidate_original_skill)}" (${escapeHtml(r.match_type)})</span>` : ''}</td>
+                    <td><span class="soft-tag ${r.skill_type === 'Must Have' ? 'tag-violet' : 'tag-blue'}">${escapeHtml(r.skill_type)}</span><span class="sg-orig-term">${Number(r.weight_pct).toFixed(1)}% wt</span></td>
+                    <td>${r.required_proficiency}/5</td>
+                    <td>${candTxt}</td>
+                    <td>${escapeHtml(r.evidence_state)}</td>
+                    <td><span class="sg-weight-mono">${gapTxt}</span></td>
+                    <td><span class="sg-sev-pill ${severityClass(r.severity)}">${escapeHtml(r.severity)}</span></td>
+                    <td>${evHtml}</td>
+                </tr>
+            `;
+        }).join('') || `<tr><td colspan="8" class="table-empty">No benchmark skills available.</td></tr>`;
+
+        const addSkills = Array.isArray(report.additional_candidate_skills) ? report.additional_candidate_skills : [];
+        if (addWrap && addChips) {
+            if (addSkills.length) {
+                addChips.innerHTML = addSkills.map(a => `<span class="ai-chip">${escapeHtml(a.skill_name)}</span>`).join('');
+                addWrap.classList.remove('hidden');
+            } else {
+                addWrap.classList.add('hidden');
+            }
+        }
+
+        emptyBox?.classList.add('hidden');
+        resultsBox?.classList.remove('hidden');
+    }
+
+    analyzeBtn.addEventListener('click', async () => {
+        if (isAnalyzing) return;
+        clearErr();
+        const cid = candSel.value;
+        const rid = roleSel.value;
+        const sen = senSel.value;
+        if (!cid) {
+            showErr('Please extract a candidate resume in Phase 2 first.');
+            return;
+        }
+        if (!rid) {
+            showErr('Please select a target job role.');
+            return;
+        }
+
+        isAnalyzing = true;
+        analyzeBtn.disabled = true;
+        analyzeBtn.querySelector('.sg-an-label')?.classList.add('hidden');
+        analyzeBtn.querySelector('.sg-an-loader')?.classList.remove('hidden');
+        emptyBox?.classList.add('hidden');
+        resultsBox?.classList.add('hidden');
+        loadingBox?.classList.remove('hidden');
+
+        try {
+            const res = await fetch('/api/skill-gap/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    candidate_id: cid,
+                    role_id: rid,
+                    seniority: sen,
+                    include_ai_explanation: true,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success || !data.report) {
+                showErr(data?.error || 'Unable to complete skill gap analysis.');
+                emptyBox?.classList.remove('hidden');
+                return;
+            }
+            renderGapReport(data.report);
+            showToast(
+                data.overall_verified_match_pct !== null
+                    ? `Gap analysis complete (${data.overall_verified_match_pct}% verified match)`
+                    : `Evidence coverage: ${data.evidence_coverage_pct}% (awaiting verified proficiency)`,
+                'success'
+            );
+        } catch {
+            showErr('Network error calling /api/skill-gap/analyze.');
+            emptyBox?.classList.remove('hidden');
+        } finally {
+            isAnalyzing = false;
+            analyzeBtn.disabled = false;
+            analyzeBtn.querySelector('.sg-an-label')?.classList.remove('hidden');
+            analyzeBtn.querySelector('.sg-an-loader')?.classList.add('hidden');
+            loadingBox?.classList.add('hidden');
+        }
+    });
+
+    window.HireAIRefreshGapSelectors = refreshGapSelectors;
 })();
 
 /* ══════════════════════════════════════════════════

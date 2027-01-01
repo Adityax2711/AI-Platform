@@ -57,6 +57,12 @@ from services.skill_extraction_service import (
     get_extraction_by_id,
     list_owner_extractions,
 )
+from services.skill_gap_analysis_service import (
+    GapAnalysisError,
+    get_analysis_by_id,
+    list_candidate_analyses,
+    run_skill_gap_analysis,
+)
 
 app = Flask(__name__)
 app.secret_key = get_stable_secret_key()
@@ -984,6 +990,86 @@ def skill_gap_get_candidate_skills_endpoint(candidate_id):
         return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
     except Exception:
         return jsonify({'success': False, 'error': 'Unable to load candidate skill profile.'}), 500
+
+
+@app.route('/api/skill-gap/analyze', methods=['POST'])
+def skill_gap_analyze_endpoint():
+    """Phase 3: Run deterministic candidate-to-role skill gap analysis with optional AI explanation."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Invalid JSON payload.'}), 400
+
+    candidate_id = data.get('candidate_id')
+    role_id = data.get('role_id')
+    seniority = data.get('seniority')
+    include_ai = bool(data.get('include_ai_explanation', True))
+    verified_profs = data.get('verified_proficiencies')
+
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        return jsonify({'success': False, 'error': 'candidate_id is required.'}), 400
+    if not isinstance(role_id, str) or not role_id.strip():
+        return jsonify({'success': False, 'error': 'role_id is required.'}), 400
+    if not isinstance(seniority, str) or not seniority.strip():
+        return jsonify({'success': False, 'error': 'seniority is required.'}), 400
+    if verified_profs is not None and not isinstance(verified_profs, list):
+        return jsonify({'success': False, 'error': 'verified_proficiencies must be a list when provided.'}), 400
+
+    owner_id = _get_session_owner_id()
+    try:
+        report = run_skill_gap_analysis(
+            candidate_id=candidate_id.strip(),
+            role_id=role_id.strip(),
+            seniority=seniority.strip(),
+            owner_id=owner_id,
+            include_ai_explanation=include_ai,
+            verified_proficiencies=verified_profs,
+        )
+        return jsonify({
+            'success': True,
+            'analysis_id': report['analysis_id'],
+            'analysis_status': report['analysis_status'],
+            'overall_verified_match_pct': report['overall_verified_match_pct'],
+            'evidence_coverage_pct': report['evidence_coverage_pct'],
+            'gap_summary': {
+                'meets': len(report['meets_expectations']),
+                'low': len(report['low_gaps']),
+                'moderate': len(report['moderate_gaps']),
+                'critical': len(report['critical_gaps']),
+                'missing': len(report['missing_skills']),
+                'unverified': len(report['unverified_skills']),
+            },
+            'report': report,
+        }), 200
+    except GapAnalysisError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to run skill gap analysis right now.'}), 500
+
+
+@app.route('/api/skill-gap/analysis/<analysis_id>', methods=['GET'])
+def skill_gap_get_analysis_endpoint(analysis_id):
+    """Retrieve a complete persisted Phase 3 gap analysis report (owner-authorized)."""
+    owner_id = _get_session_owner_id()
+    try:
+        report = get_analysis_by_id(analysis_id=analysis_id, owner_id=owner_id)
+        return jsonify({'success': True, 'report': report}), 200
+    except GapAnalysisError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load skill gap analysis report.'}), 500
+
+
+@app.route('/api/skill-gap/candidates/<candidate_id>/analyses', methods=['GET'])
+def skill_gap_candidate_analyses_endpoint(candidate_id):
+    """Return previous Phase 3 analysis records for an authorized candidate."""
+    owner_id = _get_session_owner_id()
+    try:
+        items = list_candidate_analyses(candidate_id=candidate_id, owner_id=owner_id)
+        return jsonify({'success': True, 'analyses': items}), 200
+    except GapAnalysisError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load candidate analyses.'}), 500
 
 
 if __name__ == '__main__':
