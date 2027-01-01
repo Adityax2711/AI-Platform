@@ -3235,7 +3235,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             utter.rate = 1.0;
             utter.onstart = () => {
                 isSpeakingAI = true;
-                setAiState('speaking');
+                setAiState('speaking', 'Speaking (Browser Voice)…');
             };
             utter.onend = utter.onerror = () => onTtsFinished(autoRestartMic);
             window.speechSynthesis.speak(utter);
@@ -3243,6 +3243,8 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             onTtsFinished(autoRestartMic);
         }
     }
+
+    let lastTtsNoticeCode = null;
 
     async function speakText(text, autoRestartMic = false) {
         stopSpeaking();
@@ -3254,7 +3256,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         if (isListening || isRecordingAudio) stopRecognition();
 
         isSpeakingAI = true;
-        setAiState('speaking');
+        setAiState('speaking', 'AI Speaking (ElevenLabs)…');
         const ctrl = new AbortController();
         ttsAbortCtrl = ctrl;
 
@@ -3271,15 +3273,46 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             if (res.ok && contentType.includes('audio/')) {
                 const blob = await res.blob();
                 if (ctrl.signal.aborted) return;
+                if (blob.size < 256) {
+                    throw new Error('Empty audio payload');
+                }
+                lastTtsNoticeCode = null;
                 const url = URL.createObjectURL(blob);
                 activeAudioUrl = url;
                 const audio = new Audio(url);
                 activeAudioEl = audio;
+                audio.preload = 'auto';
+                audio.onplay = () => {
+                    isSpeakingAI = true;
+                    setAiState('speaking', 'AI Speaking (ElevenLabs)…');
+                };
                 audio.onended = () => onTtsFinished(autoRestartMic);
-                audio.onerror = () => speakWithBrowserFallback(text, autoRestartMic);
-                await audio.play();
-                return;
+                audio.onerror = () => {
+                    showRoomError('Audio playback failed in browser. Falling back to built-in voice.');
+                    speakWithBrowserFallback(text, autoRestartMic);
+                };
+                try {
+                    await audio.play();
+                    return;
+                } catch (playErr) {
+                    if (playErr?.name === 'NotAllowedError') {
+                        showRoomError('Browser blocked autoplay audio. Click "Read Aloud" to hear the ElevenLabs voice.');
+                        onTtsFinished(autoRestartMic);
+                        return;
+                    }
+                    throw playErr;
+                }
             }
+
+            // Surface actionable non-secret ElevenLabs error once per error code before fallback
+            try {
+                const errData = await res.json();
+                const code = errData?.error_code || `http_${res.status}`;
+                if (code !== lastTtsNoticeCode && errData?.error) {
+                    lastTtsNoticeCode = code;
+                    showRoomError(`${errData.error} Using browser voice fallback.`);
+                }
+            } catch {}
         } catch (err) {
             if (err?.name === 'AbortError') return;
         } finally {

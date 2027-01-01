@@ -720,14 +720,12 @@ def interview_tts_endpoint():
     """Synthesize AI interviewer speech server-side via ElevenLabs without exposing API keys."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get('text'), str) or not data['text'].strip():
-        return jsonify({'success': False, 'error': 'Text is required for speech synthesis.', 'fallback': True}), 400
-
-    if not is_elevenlabs_configured():
         return jsonify({
             'success': False,
-            'error': 'ElevenLabs TTS is not configured on the server.',
+            'error': 'Text is required for speech synthesis.',
+            'error_code': 'empty_text',
             'fallback': True,
-        }), 503
+        }), 400
 
     try:
         audio_bytes, mime_type = synthesize_speech(data['text'])
@@ -735,18 +733,23 @@ def interview_tts_endpoint():
             audio_bytes,
             status=200,
             mimetype=mime_type,
-            headers={'Cache-Control': 'no-store'},
+            headers={
+                'Cache-Control': 'no-store',
+                'X-HireAI-TTS-Provider': 'elevenlabs',
+            },
         )
     except ElevenLabsTTSError as exc:
         return jsonify({
             'success': False,
             'error': exc.message,
+            'error_code': exc.error_code,
             'fallback': True,
         }), exc.status_code
     except Exception:
         return jsonify({
             'success': False,
             'error': 'Voice synthesis temporarily unavailable.',
+            'error_code': 'internal_error',
             'fallback': True,
         }), 502
 
