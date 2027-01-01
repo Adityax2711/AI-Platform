@@ -1377,7 +1377,7 @@
                         <div class="panel-header compact-header">
                             <div>
                                 <h3 class="panel-title">Role &amp; Session Configuration</h3>
-                                <p class="panel-subtitle">Configure your target role, seniority, difficulty, interview format, and duration</p>
+                                <p class="panel-subtitle">Configure target role, company interview style, seniority, difficulty, round type, and duration</p>
                             </div>
                             <span class="soft-tag tag-lavender" id="iv-resume-link-status">No resume linked (optional)</span>
                         </div>
@@ -1410,17 +1410,44 @@
                             </div>
 
                             <div class="field-group">
-                                <label for="iv-seniority">Seniority</label>
+                                <label for="iv-company-style">Company Interview Style</label>
                                 <div class="select-control">
-                                    <select id="iv-seniority">
-                                        <option value="Fresher">Fresher</option>
-                                        <option value="Internship">Internship</option>
-                                        <option value="Junior" selected>Junior</option>
-                                        <option value="Mid-level">Mid-level</option>
-                                        <option value="Senior">Senior</option>
+                                    <select id="iv-company-style">
+                                        <option value="General Top MNC interview" selected>General Top MNC interview</option>
+                                        <option value="Google-style interview">Google-style interview</option>
+                                        <option value="Microsoft-style interview">Microsoft-style interview</option>
+                                        <option value="Samsung-style interview">Samsung-style interview</option>
+                                        <option value="Amazon-style interview">Amazon-style interview</option>
+                                        <option value="Meta-style interview">Meta-style interview</option>
+                                        <option value="Startup interview">Startup interview</option>
+                                        <option value="Custom company">Custom company…</option>
                                     </select>
                                     <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
                                 </div>
+                            </div>
+
+                            <div class="field-group hidden" id="iv-custom-company-wrap">
+                                <label for="iv-custom-company">Custom Company Name</label>
+                                <input type="text" id="iv-custom-company" class="text-input" placeholder="e.g. Stripe, Atlassian, NVIDIA">
+                            </div>
+
+                            <div class="field-group">
+                                <label for="iv-seniority">Seniority</label>
+                                <div class="select-control">
+                                    <select id="iv-seniority">
+                                        <option value="Fresher / Graduate">Fresher / Graduate</option>
+                                        <option value="Junior" selected>Junior</option>
+                                        <option value="Mid-Level">Mid-Level</option>
+                                        <option value="Senior">Senior</option>
+                                        <option value="Custom experience level">Custom experience level…</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group hidden" id="iv-custom-exp-wrap">
+                                <label for="iv-custom-exp">Custom Experience Level</label>
+                                <input type="text" id="iv-custom-exp" class="text-input" placeholder="e.g. 2.5 years backend &amp; ML">
                             </div>
 
                             <div class="field-group">
@@ -1430,22 +1457,27 @@
                                         <option value="Easy">Easy</option>
                                         <option value="Medium" selected>Medium</option>
                                         <option value="Hard">Hard</option>
-                                        <option value="Mixed">Mixed</option>
+                                        <option value="Adaptive">Adaptive</option>
                                     </select>
                                     <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
                                 </div>
                             </div>
 
                             <div class="field-group">
-                                <label for="iv-type">Interview Type</label>
+                                <label for="iv-type">Interview Round Type</label>
                                 <div class="select-control">
                                     <select id="iv-type">
-                                        <option value="Technical">Technical</option>
-                                        <option value="HR">HR</option>
-                                        <option value="Behavioural">Behavioural</option>
-                                        <option value="Project-based">Project-based</option>
+                                        <option value="Mixed MNC Interview" selected>Mixed MNC Interview</option>
+                                        <option value="Technical Fundamentals">Technical Fundamentals</option>
+                                        <option value="DSA and Coding">DSA and Coding</option>
                                         <option value="System Design">System Design</option>
-                                        <option value="Mixed" selected>Mixed</option>
+                                        <option value="Machine Learning / AI Technical">Machine Learning / AI Technical</option>
+                                        <option value="Database and SQL">Database and SQL</option>
+                                        <option value="Backend and API Development">Backend and API Development</option>
+                                        <option value="Project Deep Dive">Project Deep Dive</option>
+                                        <option value="Behavioural">Behavioural</option>
+                                        <option value="HR">HR</option>
+                                        <option value="Scenario-Based Problem Solving">Scenario-Based Problem Solving</option>
                                     </select>
                                     <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
                                 </div>
@@ -1464,6 +1496,10 @@
                                 </div>
                             </div>
                         </div>
+
+                        <p class="iv-sim-disclaimer">
+                            Practice simulations are inspired by publicly known interview patterns and role expectations. Generated questions are not verified confidential questions from any company.
+                        </p>
 
                         <div class="iv-optional-grid">
                             <div class="field-group">
@@ -1507,7 +1543,7 @@
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                                 </div>
                                 <h4>Generate a tailored interview study pack</h4>
-                                <p>Select your role, seniority, difficulty, and interview type above, then click <strong>Generate Prep Guide</strong> for detailed model answers, coding breakdowns, common mistakes, and project deep-dive probes.</p>
+                                <p>Select your role, company interview style, seniority, difficulty, and round type above, then click <strong>Generate Prep Guide</strong> for model answers, coding &amp; system design breakdowns, STAR guides, common mistakes, and project deep-dive probes.</p>
                             </div>
                         </div>
 
@@ -1515,11 +1551,26 @@
                             <div class="resume-loading-state">
                                 <div class="resume-loading-spinner"></div>
                                 <h4>Preparing role-specific questions &amp; model answers…</h4>
-                                <p>Tailoring technical, scenario, coding, and project deep-dive guides.</p>
+                                <p>Tailoring technical, coding, system design, behavioral, and project deep-dive guides.</p>
                             </div>
                         </div>
 
                         <div class="iv-prep-output hidden" id="iv-prep-output">
+                            <div class="iv-prep-notice hidden" id="iv-prep-fallback-note">
+                                AI provider was temporarily unavailable — showing curated role-specific template questions. Click <strong>Regenerate New Questions</strong> to retry live AI generation.
+                            </div>
+
+                            <div class="editorial-panel hidden" id="iv-prep-tips-panel">
+                                <div class="panel-header compact-header">
+                                    <div>
+                                        <h3 class="panel-title">Strategy &amp; Preparation Tips</h3>
+                                        <p class="panel-subtitle" id="iv-prep-disclaimer"></p>
+                                    </div>
+                                    <span class="soft-tag tag-mint">Interview Plan</span>
+                                </div>
+                                <ul class="ai-bullet-list" id="iv-prep-tips-list"></ul>
+                            </div>
+
                             <div class="editorial-panel hidden" id="iv-prep-projects-panel">
                                 <div class="panel-header compact-header">
                                     <div>
@@ -1535,9 +1586,31 @@
                                 <div class="panel-header compact-header">
                                     <div>
                                         <h3 class="panel-title" id="iv-prep-heading">Role-Specific Preparation Questions</h3>
-                                        <p class="panel-subtitle" id="iv-prep-sub">Detailed answers, examples, common mistakes &amp; follow-ups</p>
+                                        <p class="panel-subtitle" id="iv-prep-sub">Detailed answers, examples, evaluation criteria, common mistakes &amp; follow-ups</p>
                                     </div>
                                 </div>
+
+                                <div class="iv-prep-filter-bar">
+                                    <div class="iv-filter-group">
+                                        <label for="iv-prep-topic-filter">Topic</label>
+                                        <select id="iv-prep-topic-filter" class="iv-filter-select">
+                                            <option value="">All Topics</option>
+                                        </select>
+                                    </div>
+                                    <div class="iv-filter-group">
+                                        <label for="iv-prep-diff-filter">Difficulty</label>
+                                        <select id="iv-prep-diff-filter" class="iv-filter-select">
+                                            <option value="">All Levels</option>
+                                            <option value="Easy">Easy</option>
+                                            <option value="Medium">Medium</option>
+                                            <option value="Hard">Hard</option>
+                                        </select>
+                                    </div>
+                                    <button type="button" class="btn-secondary btn-sm" id="iv-prep-regen-btn" style="margin-left:auto;">
+                                        Regenerate New Questions
+                                    </button>
+                                </div>
+
                                 <div class="iv-qa-list" id="iv-prep-questions-list"></div>
                             </div>
                         </div>
@@ -1551,7 +1624,7 @@
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
                                 </div>
                                 <h4>Enter the Live AI Mock Interview Room</h4>
-                                <p>Configure your role and duration above, then click <strong>Start Live Mock Interview</strong>. Your webcam preview stays 100% local in your browser—no video is uploaded or visually evaluated.</p>
+                                <p>Configure your role, company style, and duration above, then click <strong>Start Live Mock Interview</strong>. Your webcam preview stays 100% local in your browser—no video is uploaded or visually evaluated.</p>
                             </div>
                         </div>
 
@@ -1559,13 +1632,18 @@
                             <div class="iv-room-topbar">
                                 <div class="iv-room-meta">
                                     <span class="soft-tag tag-violet" id="iv-room-role-badge">Software Engineer</span>
+                                    <span class="soft-tag tag-lavender" id="iv-room-company-badge">General Top MNC</span>
                                     <span class="soft-tag tag-blue" id="iv-diff-badge">Medium</span>
                                     <span class="iv-progress-text" id="iv-progress-text">Question 1 of 6</span>
                                 </div>
                                 <div class="iv-room-controls-top">
                                     <span class="iv-timer-pill" id="iv-timer-display">00:00</span>
+                                    <label class="iv-handsfree-pill" title="Auto-restart mic after AI speaks and auto-submit after a brief pause">
+                                        <input type="checkbox" id="iv-handsfree-toggle">
+                                        <span>Voice Loop</span>
+                                    </label>
                                     <button type="button" class="btn-secondary btn-sm" id="iv-tts-mute-btn">Voice: On</button>
-                                    <button type="button" class="btn-danger-sm" id="iv-end-btn">End Interview</button>
+                                    <button type="button" class="btn-danger-sm" id="iv-end-btn">Stop Interview</button>
                                 </div>
                             </div>
 
@@ -1580,7 +1658,7 @@
                                         <div class="iv-ai-avatar" id="iv-ai-avatar" aria-hidden="true">AI</div>
                                         <div>
                                             <div class="iv-ai-name">HireAI Lead Interviewer</div>
-                                            <div class="iv-ai-status" id="iv-ai-speaking-pill">Listening / Ready</div>
+                                            <div class="iv-ai-status state-ready" id="iv-ai-speaking-pill">Ready</div>
                                         </div>
                                         <button type="button" class="text-action-btn primary-text" id="iv-tts-replay-btn" style="margin-left:auto;">Read Aloud</button>
                                     </div>
@@ -1588,6 +1666,8 @@
                                     <div class="iv-question-box" id="iv-question-card">
                                         <div class="iv-q-meta">
                                             <span class="soft-tag tag-lavender" id="iv-question-topic">Opening</span>
+                                            <span class="soft-tag tag-cyan" id="iv-question-round">Technical Fundamentals</span>
+                                            <span class="iv-time-limit" id="iv-question-timelimit">~5 min target</span>
                                         </div>
                                         <p class="iv-interviewer-reply" id="iv-interviewer-reply"></p>
                                         <h3 class="iv-question-text" id="iv-question-text"></h3>
@@ -1666,7 +1746,7 @@
                         <div class="editorial-panel" id="iv-report-empty">
                             <div class="editorial-empty compact-empty">
                                 <h4>No interview report selected</h4>
-                                <p>Finish a live mock interview or open a past session from Interview History to inspect your 1–5 rubric scorecard and export a PDF report.</p>
+                                <p>Finish a live mock interview or open a past session from Interview History to inspect your weighted 1–5 rubric scorecard and export a PDF report.</p>
                             </div>
                         </div>
 
@@ -1693,23 +1773,39 @@
                                         <p class="match-disclaimer" id="iv-rep-disclaimer"></p>
                                     </div>
                                     <div class="ai-section-card">
-                                        <div class="ai-section-head"><span class="section-dot dot-violet"></span><h4>Standardized 1–5 Category Rubric</h4></div>
+                                        <div class="ai-section-head"><span class="section-dot dot-violet"></span><h4>Role-Weighted 1–5 Category Rubric</h4></div>
                                         <div class="match-criteria-list" id="iv-rep-categories"></div>
                                     </div>
                                 </div>
 
                                 <div class="ai-profile-grid-2" style="margin-top:16px;">
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head"><span class="section-dot dot-blue"></span><h4>Round-Wise Performance</h4></div>
+                                        <div class="match-criteria-list" id="iv-rep-rounds"></div>
+                                    </div>
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head"><span class="section-dot dot-mint"></span><h4>Strongest &amp; Weakest Topics</h4></div>
+                                        <div id="iv-rep-topics"></div>
+                                    </div>
                                     <div class="ai-section-card ai-card-blue">
                                         <div class="ai-section-head"><span class="section-dot dot-mint"></span><h4>Strongest &amp; Weakest Answers</h4></div>
                                         <div id="iv-rep-highlights"></div>
                                     </div>
                                     <div class="ai-section-card ai-card-lavender">
-                                        <div class="ai-section-head"><span class="section-dot dot-pink"></span><h4>Technical Knowledge Gaps &amp; Revision</h4></div>
+                                        <div class="ai-section-head"><span class="section-dot dot-pink"></span><h4>Incorrect Concepts, Gaps &amp; Revision</h4></div>
                                         <div id="iv-rep-gaps"></div>
                                     </div>
                                     <div class="ai-section-card">
                                         <div class="ai-section-head"><span class="section-dot dot-cyan"></span><h4>Communication &amp; Project Feedback</h4></div>
                                         <div id="iv-rep-comm"></div>
+                                    </div>
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head"><span class="section-dot dot-blue"></span><h4>Coding &amp; System Design Feedback</h4></div>
+                                        <div id="iv-rep-coding-sd"></div>
+                                    </div>
+                                    <div class="ai-section-card">
+                                        <div class="ai-section-head"><span class="section-dot dot-mint"></span><h4>Recommended Learning Roadmap</h4></div>
+                                        <div id="iv-rep-roadmap"></div>
                                     </div>
                                     <div class="ai-section-card">
                                         <div class="ai-section-head"><span class="section-dot dot-violet"></span><h4>Interviewer Notes &amp; Next Practice</h4></div>
@@ -1722,7 +1818,7 @@
                                 <div class="panel-header compact-header">
                                     <div>
                                         <h3 class="panel-title">Question-by-Question Evaluation</h3>
-                                        <p class="panel-subtitle">Evidence, missing concepts, improvement tips &amp; stronger answer examples</p>
+                                        <p class="panel-subtitle">Evidence, incorrect/missed concepts, improvement tips &amp; stronger answer examples</p>
                                     </div>
                                 </div>
                                 <div class="iv-qa-list" id="iv-rep-turns-list"></div>

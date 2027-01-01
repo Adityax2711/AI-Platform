@@ -43,6 +43,7 @@ from services.interview_engine import (
 )
 from services.interview_store import get_stable_secret_key
 from services.interview_report_pdf import generate_interview_report_pdf
+from services.elevenlabs_tts import ElevenLabsTTSError, is_elevenlabs_configured, synthesize_speech
 
 app = Flask(__name__)
 app.secret_key = get_stable_secret_key()
@@ -712,6 +713,42 @@ def interview_transcribe_endpoint():
         return jsonify({'success': False, 'error': exc.message}), exc.status_code
     except Exception:
         return jsonify({'success': False, 'error': 'Unable to transcribe audio right now. Please type your answer below.'}), 500
+
+
+@app.route('/api/interview/tts', methods=['POST'])
+def interview_tts_endpoint():
+    """Synthesize AI interviewer speech server-side via ElevenLabs without exposing API keys."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('text'), str) or not data['text'].strip():
+        return jsonify({'success': False, 'error': 'Text is required for speech synthesis.', 'fallback': True}), 400
+
+    if not is_elevenlabs_configured():
+        return jsonify({
+            'success': False,
+            'error': 'ElevenLabs TTS is not configured on the server.',
+            'fallback': True,
+        }), 503
+
+    try:
+        audio_bytes, mime_type = synthesize_speech(data['text'])
+        return Response(
+            audio_bytes,
+            status=200,
+            mimetype=mime_type,
+            headers={'Cache-Control': 'no-store'},
+        )
+    except ElevenLabsTTSError as exc:
+        return jsonify({
+            'success': False,
+            'error': exc.message,
+            'fallback': True,
+        }), exc.status_code
+    except Exception:
+        return jsonify({
+            'success': False,
+            'error': 'Voice synthesis temporarily unavailable.',
+            'fallback': True,
+        }), 502
 
 
 @app.route('/api/interview/report/<session_id>/pdf', methods=['GET', 'POST'])

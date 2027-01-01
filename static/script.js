@@ -2714,59 +2714,72 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 })();
 
 /* ══════════════════════════════════════════════════
-   10. AI INTERVIEW ASSISTANT & LIVE MOCK INTERVIEW
+   10. AI INTERVIEW ASSISTANT & MNC MOCK INTERVIEW
 ══════════════════════════════════════════════════ */
 (function initInterviewAssistant() {
     const IV_HISTORY_KEY = 'hireai_interview_history_v1';
 
-    const roleSelect       = document.getElementById('iv-role');
-    const customRoleWrap   = document.getElementById('iv-custom-role-wrap');
-    const customRoleInput  = document.getElementById('iv-custom-role');
-    const senioritySelect  = document.getElementById('iv-seniority');
-    const diffSelect       = document.getElementById('iv-difficulty');
-    const typeSelect       = document.getElementById('iv-type');
-    const durSelect        = document.getElementById('iv-duration');
-    const jdInput          = document.getElementById('iv-jd-input');
-    const projInput        = document.getElementById('iv-project-input');
-    const coachingToggle   = document.getElementById('iv-coaching-toggle');
-    const resumeLinkStatus = document.getElementById('iv-resume-link-status');
+    const roleSelect        = document.getElementById('iv-role');
+    const customRoleWrap    = document.getElementById('iv-custom-role-wrap');
+    const customRoleInput   = document.getElementById('iv-custom-role');
+    const companySelect     = document.getElementById('iv-company-style');
+    const customCompWrap    = document.getElementById('iv-custom-company-wrap');
+    const customCompInput   = document.getElementById('iv-custom-company');
+    const senioritySelect   = document.getElementById('iv-seniority');
+    const customExpWrap     = document.getElementById('iv-custom-exp-wrap');
+    const customExpInput    = document.getElementById('iv-custom-exp');
+    const diffSelect        = document.getElementById('iv-difficulty');
+    const typeSelect        = document.getElementById('iv-type');
+    const durSelect         = document.getElementById('iv-duration');
+    const jdInput           = document.getElementById('iv-jd-input');
+    const projInput         = document.getElementById('iv-project-input');
+    const coachingToggle    = document.getElementById('iv-coaching-toggle');
+    const resumeLinkStatus  = document.getElementById('iv-resume-link-status');
 
-    const genPrepBtn       = document.getElementById('iv-gen-prep-btn');
-    const startMockBtn     = document.getElementById('iv-start-mock-btn');
-    const configErr        = document.getElementById('iv-config-error');
-    const configErrText    = document.getElementById('iv-config-error-text');
+    const genPrepBtn        = document.getElementById('iv-gen-prep-btn');
+    const startMockBtn      = document.getElementById('iv-start-mock-btn');
+    const configErr         = document.getElementById('iv-config-error');
+    const configErrText     = document.getElementById('iv-config-error-text');
 
-    const prepEmpty        = document.getElementById('iv-prep-empty');
-    const prepLoading      = document.getElementById('iv-prep-loading');
-    const prepOutput       = document.getElementById('iv-prep-output');
+    const prepEmpty         = document.getElementById('iv-prep-empty');
+    const prepLoading       = document.getElementById('iv-prep-loading');
+    const prepOutput        = document.getElementById('iv-prep-output');
+    const prepFallbackNote  = document.getElementById('iv-prep-fallback-note');
+    const prepTipsPanel     = document.getElementById('iv-prep-tips-panel');
+    const prepTipsList      = document.getElementById('iv-prep-tips-list');
+    const prepDisclaimer    = document.getElementById('iv-prep-disclaimer');
+    const prepTopicFilter   = document.getElementById('iv-prep-topic-filter');
+    const prepDiffFilter    = document.getElementById('iv-prep-diff-filter');
+    const prepRegenBtn      = document.getElementById('iv-prep-regen-btn');
 
-    const roomIdle         = document.getElementById('iv-room-idle');
-    const roomActive       = document.getElementById('iv-room-active');
-    const roomErr          = document.getElementById('iv-room-error');
-    const roomErrText      = document.getElementById('iv-room-error-text');
-    const webcamVideo      = document.getElementById('iv-webcam-video');
-    const camOffOverlay    = document.getElementById('iv-camera-off-overlay');
-    const mediaStatusEl    = document.getElementById('iv-media-status');
-    const camToggleBtn     = document.getElementById('iv-cam-toggle-btn');
-    const micToggleBtn     = document.getElementById('iv-mic-toggle-btn');
-    const ttsMuteBtn       = document.getElementById('iv-tts-mute-btn');
-    const ttsReplayBtn     = document.getElementById('iv-tts-replay-btn');
-    const followUpBtn      = document.getElementById('iv-followup-btn');
-    const endBtn           = document.getElementById('iv-end-btn');
-    const answerInput      = document.getElementById('iv-answer-input');
-    const clearAnswerBtn   = document.getElementById('iv-clear-answer-btn');
-    const submitAnswerBtn  = document.getElementById('iv-submit-answer-btn');
-    const aiAvatar         = document.getElementById('iv-ai-avatar');
-    const aiSpeakingPill   = document.getElementById('iv-ai-speaking-pill');
-    const timerDisplay     = document.getElementById('iv-timer-display');
-    const convoLog         = document.getElementById('iv-convo-log');
+    const roomIdle          = document.getElementById('iv-room-idle');
+    const roomActive        = document.getElementById('iv-room-active');
+    const roomErr           = document.getElementById('iv-room-error');
+    const roomErrText       = document.getElementById('iv-room-error-text');
+    const webcamVideo       = document.getElementById('iv-webcam-video');
+    const camOffOverlay     = document.getElementById('iv-camera-off-overlay');
+    const mediaStatusEl     = document.getElementById('iv-media-status');
+    const camToggleBtn      = document.getElementById('iv-cam-toggle-btn');
+    const micToggleBtn      = document.getElementById('iv-mic-toggle-btn');
+    const handsfreeToggle   = document.getElementById('iv-handsfree-toggle');
+    const ttsMuteBtn        = document.getElementById('iv-tts-mute-btn');
+    const ttsReplayBtn      = document.getElementById('iv-tts-replay-btn');
+    const followUpBtn       = document.getElementById('iv-followup-btn');
+    const endBtn            = document.getElementById('iv-end-btn');
+    const answerInput       = document.getElementById('iv-answer-input');
+    const clearAnswerBtn    = document.getElementById('iv-clear-answer-btn');
+    const submitAnswerBtn   = document.getElementById('iv-submit-answer-btn');
+    const aiAvatar          = document.getElementById('iv-ai-avatar');
+    const aiSpeakingPill    = document.getElementById('iv-ai-speaking-pill');
+    const timerDisplay      = document.getElementById('iv-timer-display');
+    const convoLog          = document.getElementById('iv-convo-log');
 
-    const historyList      = document.getElementById('iv-history-list');
-    const refreshHistBtn   = document.getElementById('iv-refresh-history-btn');
-    const repEmpty         = document.getElementById('iv-report-empty');
-    const repContent       = document.getElementById('iv-report-content');
-    const exportPdfBtn     = document.getElementById('iv-export-pdf-btn');
-    const printReportBtn   = document.getElementById('iv-print-report-btn');
+    const historyList       = document.getElementById('iv-history-list');
+    const refreshHistBtn    = document.getElementById('iv-refresh-history-btn');
+    const repEmpty          = document.getElementById('iv-report-empty');
+    const repContent        = document.getElementById('iv-report-content');
+    const exportPdfBtn      = document.getElementById('iv-export-pdf-btn');
+    const printReportBtn    = document.getElementById('iv-print-report-btn');
 
     if (!roleSelect || !genPrepBtn || !startMockBtn) return;
 
@@ -2775,6 +2788,10 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     let currentQuestionText = '';
     let currentReport = null;
     let isMutedTTS = false;
+    let isSpeakingAI = false;
+    let activeAudioEl = null;
+    let activeAudioUrl = null;
+    let ttsAbortCtrl = null;
     let cameraStream = null;
     let micStream = null;
     let mediaRecorder = null;
@@ -2785,9 +2802,48 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     let isTranscribing = false;
     let preferServerStt = Boolean(navigator.brave); // Brave blocks Google's cloud webkitSpeechRecognition
     let micPermissionState = 'idle'; // 'idle' | 'listening' | 'transcribing' | 'denied' | 'unsupported'
+    let autoSubmitTimer = null;
     let timerInterval = null;
     let elapsedSec = 0;
     let isBusy = false;
+    let isSubmittingAnswer = false;
+    let lastPrepQuestions = [];
+    let seenPrepQuestionTexts = [];
+
+    function setAiState(state, labelOverride) {
+        if (!aiSpeakingPill) return;
+        aiSpeakingPill.classList.remove('state-ready', 'state-speaking', 'state-listening', 'state-evaluating');
+        aiAvatar?.classList.toggle('speaking', state === 'speaking');
+        const map = {
+            ready: ['state-ready', 'Ready'],
+            speaking: ['state-speaking', 'AI Speaking…'],
+            listening: ['state-listening', 'Listening to You…'],
+            evaluating: ['state-evaluating', 'Evaluating Answer…'],
+        };
+        const [cls, defaultLabel] = map[state] || map.ready;
+        aiSpeakingPill.classList.add(cls);
+        aiSpeakingPill.textContent = labelOverride || defaultLabel;
+    }
+
+    function clearAutoSubmitTimer() {
+        if (autoSubmitTimer) {
+            clearTimeout(autoSubmitTimer);
+            autoSubmitTimer = null;
+        }
+    }
+
+    function scheduleAutoSubmitIfEligible() {
+        clearAutoSubmitTimer();
+        if (!handsfreeToggle?.checked || !activeSessionId || isSubmittingAnswer || isBusy || isSpeakingAI) return;
+        const txt = (answerInput?.value || '').trim();
+        if (txt.length < 8) return;
+        autoSubmitTimer = setTimeout(() => {
+            if (!handsfreeToggle?.checked || !activeSessionId || isSubmittingAnswer || isBusy || isSpeakingAI) return;
+            if ((answerInput?.value || '').trim().length >= 8) {
+                submitAnswerBtn?.click();
+            }
+        }, 1800);
+    }
 
     // ── Sub-Tab Switching ──
     function switchIvTab(tabName) {
@@ -2808,6 +2864,12 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     roleSelect.addEventListener('change', () => {
         customRoleWrap?.classList.toggle('hidden', roleSelect.value !== 'Custom');
     });
+    companySelect?.addEventListener('change', () => {
+        customCompWrap?.classList.toggle('hidden', companySelect.value !== 'Custom company');
+    });
+    senioritySelect?.addEventListener('change', () => {
+        customExpWrap?.classList.toggle('hidden', senioritySelect.value !== 'Custom experience level');
+    });
 
     function getActiveResumeId() {
         const rec = window.HireAIResumes?.getActive?.();
@@ -2819,19 +2881,23 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         return rec?.resume_id || null;
     }
 
-    function buildConfig() {
+    function buildConfig(extra = {}) {
         const rid = getActiveResumeId();
         return {
             role: roleSelect.value,
             custom_role: (customRoleInput?.value || '').trim() || null,
+            company_style: companySelect?.value || 'General Top MNC interview',
+            custom_company: (customCompInput?.value || '').trim() || null,
             seniority: senioritySelect.value,
+            custom_experience: (customExpInput?.value || '').trim() || null,
             difficulty: diffSelect.value,
             interview_type: typeSelect.value,
             duration_minutes: Number(durSelect.value) || 30,
             coaching_mode: Boolean(coachingToggle?.checked),
             job_description: (jdInput?.value || '').trim() || null,
             project_details: (projInput?.value || '').trim() || null,
-            resume_id: rid
+            resume_id: rid,
+            ...extra,
         };
     }
 
@@ -2852,7 +2918,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         const micLabel = isTranscribing
             ? 'Transcribing…'
             : activeMic
-                ? 'Mic Recording…'
+                ? 'Mic Listening…'
                 : micPermissionState === 'denied'
                     ? 'Mic Denied (Type Mode)'
                     : micPermissionState === 'unsupported'
@@ -2908,7 +2974,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         }
     }
 
-    // ── Browser Speech-to-Text + Server Whisper MediaRecorder Fallback (Works in Brave/Firefox/Chrome/Edge) ──
+    // ── Browser Speech-to-Text + Server Whisper MediaRecorder Fallback (Brave/Firefox/Chrome/Edge) ──
     function releaseMicStream() {
         if (micStream) {
             micStream.getTracks().forEach(t => t.stop());
@@ -2917,6 +2983,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     }
 
     function stopRecognition() {
+        clearAutoSubmitTimer();
         if (recognition) {
             try { recognition.stop(); } catch {}
         }
@@ -2927,6 +2994,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         if (!isRecordingAudio && !isTranscribing && micPermissionState === 'listening') {
             micPermissionState = 'idle';
         }
+        if (!isSpeakingAI && !isSubmittingAnswer) setAiState('ready');
         updateMediaStatusBadge();
     }
 
@@ -2938,7 +3006,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             return;
         }
         try {
-            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            stopSpeaking();
             micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             recordedChunks = [];
             const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -2959,6 +3027,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 recordedChunks = [];
                 if (blob.size < 400) {
                     micPermissionState = 'idle';
+                    setAiState('ready');
                     updateMediaStatusBadge();
                     showRoomError('Recording was too short. Please speak clearly and click Stop Voice Answer when done.');
                     return;
@@ -2966,6 +3035,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
                 isTranscribing = true;
                 micPermissionState = 'transcribing';
+                setAiState('evaluating', 'Transcribing Audio…');
                 updateMediaStatusBadge();
 
                 try {
@@ -2979,12 +3049,16 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                         const existing = (answerInput.value || '').trim();
                         answerInput.value = existing ? `${existing} ${data.transcript}` : data.transcript;
                         showToast('Voice answer transcribed', 'success', 2000);
+                        if (handsfreeToggle?.checked && activeSessionId) {
+                            scheduleAutoSubmitIfEligible();
+                        }
                     }
                 } catch {
                     showRoomError('Network error during voice transcription. Please type your answer below.');
                 } finally {
                     isTranscribing = false;
                     micPermissionState = 'idle';
+                    if (!isSpeakingAI && !isSubmittingAnswer) setAiState('ready');
                     updateMediaStatusBadge();
                 }
             };
@@ -2992,6 +3066,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             isRecordingAudio = true;
             micPermissionState = 'listening';
             mediaRecorder.start();
+            setAiState('listening');
             updateMediaStatusBadge();
             showToast('Recording voice… click "Stop Voice Answer" when finished', 'info', 2600);
         } catch (err) {
@@ -3005,7 +3080,90 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 micPermissionState = 'idle';
                 showRoomError('Could not access microphone. Please type your answer below.');
             }
+            setAiState('ready');
             updateMediaStatusBadge();
+        }
+    }
+
+    function startVoiceRecognitionIfIdle() {
+        if (isTranscribing || isListening || isRecordingAudio || isSpeakingAI || !activeSessionId) return;
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (preferServerStt || !SpeechRec) {
+            startServerAudioRecording();
+            return;
+        }
+        try {
+            stopSpeaking();
+            recognition = new SpeechRec();
+            recognition.lang = 'en-US';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            const baseText = (answerInput?.value || '').trim();
+            let finalSegment = '';
+
+            recognition.onstart = () => {
+                isListening = true;
+                micPermissionState = 'listening';
+                setAiState('listening');
+                updateMediaStatusBadge();
+            };
+
+            recognition.onresult = event => {
+                let interim = '';
+                let gotFinal = false;
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalSegment += transcript + ' ';
+                        gotFinal = true;
+                    } else {
+                        interim += transcript;
+                    }
+                }
+                const combined = [baseText, finalSegment.trim(), interim.trim()].filter(Boolean).join(' ');
+                if (answerInput) answerInput.value = combined;
+                if (gotFinal && !interim.trim()) {
+                    scheduleAutoSubmitIfEligible();
+                } else {
+                    clearAutoSubmitTimer();
+                }
+            };
+
+            recognition.onerror = event => {
+                isListening = false;
+                clearAutoSubmitTimer();
+                if (event.error === 'network' || event.error === 'service-not-allowed') {
+                    preferServerStt = true;
+                    updateMediaStatusBadge();
+                    startServerAudioRecording();
+                    return;
+                }
+                if (event.error === 'not-allowed') {
+                    micPermissionState = 'denied';
+                    showRoomError('Microphone permission denied. Please type your answer directly below.');
+                } else if (event.error === 'no-speech') {
+                    micPermissionState = 'idle';
+                    showRoomError('No speech detected. Try speaking closer to the mic or type your answer.');
+                } else if (event.error !== 'aborted') {
+                    micPermissionState = 'idle';
+                    showRoomError(`Speech recognition error (${event.error}). You can edit or type your answer below.`);
+                }
+                setAiState('ready');
+                updateMediaStatusBadge();
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                if (micPermissionState === 'listening') micPermissionState = 'idle';
+                if (!isSpeakingAI && !isSubmittingAnswer) setAiState('ready');
+                updateMediaStatusBadge();
+            };
+
+            recognition.start();
+        } catch {
+            preferServerStt = true;
+            startServerAudioRecording();
         }
     }
 
@@ -3020,97 +3178,121 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             stopRecognition();
             return;
         }
+        startVoiceRecognitionIfIdle();
+    }
 
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (preferServerStt || !SpeechRec) {
-            startServerAudioRecording();
-            return;
+    // ── ElevenLabs TTS (Server Proxy) with Browser speechSynthesis Fallback ──
+    function stopSpeaking() {
+        isSpeakingAI = false;
+        if (ttsAbortCtrl) {
+            try { ttsAbortCtrl.abort(); } catch {}
+            ttsAbortCtrl = null;
         }
-
-        try {
-            if (window.speechSynthesis) window.speechSynthesis.cancel();
-            recognition = new SpeechRec();
-            recognition.lang = 'en-US';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-
-            const baseText = (answerInput?.value || '').trim();
-            let finalSegment = '';
-
-            recognition.onstart = () => {
-                isListening = true;
-                micPermissionState = 'listening';
-                updateMediaStatusBadge();
-            };
-
-            recognition.onresult = event => {
-                let interim = '';
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    const transcript = event.results[i][0].transcript;
-                    if (event.results[i].isFinal) finalSegment += transcript + ' ';
-                    else interim += transcript;
-                }
-                const combined = [baseText, finalSegment.trim(), interim.trim()].filter(Boolean).join(' ');
-                if (answerInput) answerInput.value = combined;
-            };
-
-            recognition.onerror = event => {
-                isListening = false;
-                if (event.error === 'network' || event.error === 'service-not-allowed') {
-                    // Automatically switch to server-side Whisper transcription (fixes Brave & network-blocked Chrome)
-                    preferServerStt = true;
-                    updateMediaStatusBadge();
-                    startServerAudioRecording();
-                    return;
-                }
-                if (event.error === 'not-allowed') {
-                    micPermissionState = 'denied';
-                    showRoomError('Microphone permission denied. Please type your answer directly below.');
-                } else if (event.error === 'no-speech') {
-                    micPermissionState = 'idle';
-                    showRoomError('No speech detected. Try speaking closer to the mic or type your answer.');
-                } else {
-                    micPermissionState = 'idle';
-                    showRoomError(`Speech recognition error (${event.error}). You can edit or type your answer below.`);
-                }
-                updateMediaStatusBadge();
-            };
-
-            recognition.onend = () => {
-                isListening = false;
-                if (micPermissionState === 'listening') micPermissionState = 'idle';
-                updateMediaStatusBadge();
-            };
-
-            recognition.start();
-        } catch {
-            preferServerStt = true;
-            startServerAudioRecording();
+        if (activeAudioEl) {
+            try {
+                activeAudioEl.pause();
+                activeAudioEl.src = '';
+            } catch {}
+            activeAudioEl = null;
+        }
+        if (activeAudioUrl) {
+            try { URL.revokeObjectURL(activeAudioUrl); } catch {}
+            activeAudioUrl = null;
+        }
+        if ('speechSynthesis' in window) {
+            try { window.speechSynthesis.cancel(); } catch {}
+        }
+        if (!isListening && !isRecordingAudio && !isSubmittingAnswer) {
+            setAiState('ready');
         }
     }
 
-    // ── Browser Text-to-Speech (TTS) ──
-    function speakText(text) {
-        if (isMutedTTS || !text || !('speechSynthesis' in window)) return;
+    function onTtsFinished(autoRestartMic) {
+        isSpeakingAI = false;
+        if (activeAudioUrl) {
+            try { URL.revokeObjectURL(activeAudioUrl); } catch {}
+            activeAudioUrl = null;
+        }
+        activeAudioEl = null;
+        if (!isSubmittingAnswer) setAiState('ready');
+        if (autoRestartMic && handsfreeToggle?.checked && activeSessionId && !isSubmittingAnswer && !isBusy && micPermissionState !== 'denied' && micPermissionState !== 'unsupported') {
+            setTimeout(() => {
+                if (handsfreeToggle?.checked && activeSessionId && !isSpeakingAI && !isSubmittingAnswer) {
+                    startVoiceRecognitionIfIdle();
+                }
+            }, 350);
+        }
+    }
+
+    function speakWithBrowserFallback(text, autoRestartMic) {
+        if (!('speechSynthesis' in window)) {
+            onTtsFinished(autoRestartMic);
+            return;
+        }
         try {
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(text);
             utter.rate = 1.0;
             utter.onstart = () => {
-                aiAvatar?.classList.add('speaking');
-                if (aiSpeakingPill) aiSpeakingPill.textContent = 'Speaking…';
+                isSpeakingAI = true;
+                setAiState('speaking');
             };
-            utter.onend = utter.onerror = () => {
-                aiAvatar?.classList.remove('speaking');
-                if (aiSpeakingPill) aiSpeakingPill.textContent = 'Listening / Ready';
-            };
+            utter.onend = utter.onerror = () => onTtsFinished(autoRestartMic);
             window.speechSynthesis.speak(utter);
         } catch {
-            // Graceful no-op when TTS unavailable
+            onTtsFinished(autoRestartMic);
         }
     }
 
+    async function speakText(text, autoRestartMic = false) {
+        stopSpeaking();
+        if (isMutedTTS || !text) {
+            if (autoRestartMic) onTtsFinished(true);
+            return;
+        }
+        // Always pause mic while AI speaks so interviewer voice is never self-transcribed
+        if (isListening || isRecordingAudio) stopRecognition();
+
+        isSpeakingAI = true;
+        setAiState('speaking');
+        const ctrl = new AbortController();
+        ttsAbortCtrl = ctrl;
+
+        try {
+            const res = await fetch('/api/interview/tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text }),
+                signal: ctrl.signal,
+            });
+            if (ctrl.signal.aborted) return;
+
+            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && contentType.includes('audio/')) {
+                const blob = await res.blob();
+                if (ctrl.signal.aborted) return;
+                const url = URL.createObjectURL(blob);
+                activeAudioUrl = url;
+                const audio = new Audio(url);
+                activeAudioEl = audio;
+                audio.onended = () => onTtsFinished(autoRestartMic);
+                audio.onerror = () => speakWithBrowserFallback(text, autoRestartMic);
+                await audio.play();
+                return;
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+        } finally {
+            if (ttsAbortCtrl === ctrl) ttsAbortCtrl = null;
+        }
+
+        // Graceful fallback to browser Web Speech TTS
+        speakWithBrowserFallback(text, autoRestartMic);
+    }
+
     function stopAllMedia() {
+        clearAutoSubmitTimer();
+        stopSpeaking();
         stopRecognition();
         releaseMicStream();
         isRecordingAudio = false;
@@ -3118,9 +3300,6 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             cameraStream.getTracks().forEach(t => t.stop());
             cameraStream = null;
             if (webcamVideo) webcamVideo.srcObject = null;
-        }
-        if ('speechSynthesis' in window) {
-            try { window.speechSynthesis.cancel(); } catch {}
         }
         updateMediaStatusBadge();
     }
@@ -3133,10 +3312,13 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     ttsMuteBtn?.addEventListener('click', () => {
         isMutedTTS = !isMutedTTS;
         ttsMuteBtn.textContent = isMutedTTS ? 'Voice: Muted' : 'Voice: On';
-        if (isMutedTTS && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (isMutedTTS) stopSpeaking();
     });
-    ttsReplayBtn?.addEventListener('click', () => speakText(currentQuestionText));
-    clearAnswerBtn?.addEventListener('click', () => { if (answerInput) answerInput.value = ''; });
+    ttsReplayBtn?.addEventListener('click', () => speakText(currentQuestionText, false));
+    clearAnswerBtn?.addEventListener('click', () => {
+        clearAutoSubmitTimer();
+        if (answerInput) answerInput.value = '';
+    });
 
     function startTimer() {
         clearInterval(timerInterval);
@@ -3150,47 +3332,105 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         }, 1000);
     }
 
-    // ── Render Prep Cards ──
+    // ── Render Upgraded Prep Cards (Coding + System Design + STAR + Evaluation Criteria) ──
     function renderPrepCards(containerId, items) {
         const el = document.getElementById(containerId);
         if (!el) return;
         el.innerHTML = (items || []).map((q, idx) => {
             const cd = q.coding_details;
             const codeHtml = cd && (cd.problem_statement || cd.sample_code)
-                ? `<div class="ai-entry-item" style="margin-top:4px;">
+                ? `<div class="iv-detail-box">
                     <div class="ai-skill-group-title">Coding Breakdown</div>
                     ${cd.problem_statement ? `<p class="iv-prep-detail"><strong>Problem:</strong> ${escapeHtml(cd.problem_statement)}</p>` : ''}
+                    ${(cd.examples || []).length ? `<p class="iv-prep-detail"><strong>Examples:</strong> ${cd.examples.map(escapeHtml).join(' | ')}</p>` : ''}
+                    ${cd.constraints ? `<p class="iv-prep-detail"><strong>Constraints:</strong> ${escapeHtml(cd.constraints)}</p>` : ''}
                     ${cd.approach ? `<p class="iv-prep-detail"><strong>Approach:</strong> ${escapeHtml(cd.approach)}</p>` : ''}
+                    ${(cd.edge_cases || []).length ? `<p class="iv-prep-detail"><strong>Edge Cases:</strong> ${cd.edge_cases.map(escapeHtml).join(' · ')}</p>` : ''}
                     ${cd.sample_code ? `<pre class="iv-code-block">${escapeHtml(cd.sample_code)}</pre>` : ''}
                     <p class="iv-prep-detail"><strong>Complexity:</strong> Time ${escapeHtml(cd.time_complexity || 'N/A')} · Space ${escapeHtml(cd.space_complexity || 'N/A')}</p>
                     ${cd.explanation ? `<p class="iv-prep-detail">${escapeHtml(cd.explanation)}</p>` : ''}
                 </div>`
                 : '';
 
+            const sd = q.system_design_details;
+            const sdHtml = sd && (sd.problem_statement || (sd.architecture_components || []).length)
+                ? `<div class="iv-detail-box sd-box">
+                    <div class="ai-skill-group-title">System Design Blueprint</div>
+                    ${sd.problem_statement ? `<p class="iv-prep-detail"><strong>Problem:</strong> ${escapeHtml(sd.problem_statement)}</p>` : ''}
+                    ${(sd.functional_requirements || []).length ? `<p class="iv-prep-detail"><strong>Functional Reqs:</strong> ${sd.functional_requirements.map(escapeHtml).join(' · ')}</p>` : ''}
+                    ${(sd.non_functional_requirements || []).length ? `<p class="iv-prep-detail"><strong>Non-Functional Reqs:</strong> ${sd.non_functional_requirements.map(escapeHtml).join(' · ')}</p>` : ''}
+                    ${(sd.architecture_components || []).length ? `<p class="iv-prep-detail"><strong>Components:</strong> ${sd.architecture_components.map(escapeHtml).join(' → ')}</p>` : ''}
+                    ${sd.data_model ? `<p class="iv-prep-detail"><strong>Data Model:</strong> ${escapeHtml(sd.data_model)}</p>` : ''}
+                    ${(sd.api_design || []).length ? `<p class="iv-prep-detail"><strong>API Design:</strong> ${sd.api_design.map(escapeHtml).join(' | ')}</p>` : ''}
+                    ${sd.scalability ? `<p class="iv-prep-detail"><strong>Scalability:</strong> ${escapeHtml(sd.scalability)}</p>` : ''}
+                    ${sd.reliability ? `<p class="iv-prep-detail"><strong>Reliability:</strong> ${escapeHtml(sd.reliability)}</p>` : ''}
+                    ${sd.security ? `<p class="iv-prep-detail"><strong>Security:</strong> ${escapeHtml(sd.security)}</p>` : ''}
+                    ${(sd.trade_offs || []).length ? `<p class="iv-prep-detail"><strong>Trade-offs:</strong> ${sd.trade_offs.map(escapeHtml).join(' · ')}</p>` : ''}
+                </div>`
+                : '';
+
+            const starHtml = q.behavioral_framework
+                ? `<div class="iv-detail-box star-box">
+                    <div class="ai-skill-group-title">Behavioral Framework (STAR)</div>
+                    <p class="iv-prep-detail">${escapeHtml(q.behavioral_framework)}</p>
+                </div>`
+                : '';
+
+            const concepts = (q.expected_concepts || []).length ? q.expected_concepts : (q.key_concepts || []);
+            const timeMin = Math.max(1, Math.round((q.suggested_time_limit_sec || 300) / 60));
+
             return `
                 <div class="iv-prep-card">
                     <div class="suggestion-badges">
-                        <span class="soft-tag tag-violet">Q${idx + 1} · ${escapeHtml(q.category)}</span>
+                        <span class="soft-tag tag-violet">Q${idx + 1} · ${escapeHtml(q.interview_round || q.category)}</span>
+                        <span class="soft-tag tag-cyan">${escapeHtml(q.topic || 'Core')}</span>
                         <span class="soft-tag tag-blue">${escapeHtml(q.difficulty)}</span>
+                        <span class="iv-time-limit">~${timeMin} min</span>
                     </div>
                     <div class="iv-prep-q">${escapeHtml(q.question)}</div>
-                    <div class="iv-prep-detail"><strong>Why Interviewers Ask This:</strong> ${escapeHtml(q.why_asked)}</div>
-                    ${(q.key_concepts || []).length ? `<div class="ai-chip-wrap">${q.key_concepts.map(c => `<span class="ai-chip ai-chip-violet">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
-                    <div class="iv-prep-detail"><strong>Sample Answer:</strong> ${escapeHtml(q.sample_answer)}</div>
+                    ${q.question_intent ? `<div class="iv-prep-detail"><strong>Question Intent:</strong> ${escapeHtml(q.question_intent)}</div>` : ''}
+                    ${q.why_asked ? `<div class="iv-prep-detail"><strong>Why Interviewers Ask This:</strong> ${escapeHtml(q.why_asked)}</div>` : ''}
+                    ${concepts.length ? `<div class="ai-chip-wrap">${concepts.map(c => `<span class="ai-chip ai-chip-violet">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+                    ${(q.evaluation_criteria || []).length ? `<div><strong class="iv-prep-detail">Evaluation Criteria:</strong><ul class="ai-bullet-list">${q.evaluation_criteria.map(ec => `<li>${escapeHtml(ec)}</li>`).join('')}</ul></div>` : ''}
+                    ${q.detailed_explanation ? `<div class="iv-prep-detail"><strong>Explanation:</strong> ${escapeHtml(q.detailed_explanation)}</div>` : ''}
+                    ${q.sample_answer ? `<div class="iv-prep-detail"><strong>Sample Answer:</strong> ${escapeHtml(q.sample_answer)}</div>` : ''}
                     ${q.practical_example ? `<div class="iv-prep-detail"><strong>Practical Example:</strong> ${escapeHtml(q.practical_example)}</div>` : ''}
                     ${codeHtml}
+                    ${sdHtml}
+                    ${starHtml}
                     ${(q.common_mistakes || []).length ? `<div><strong class="iv-prep-detail">Common Mistakes:</strong><ul class="ai-bullet-list">${q.common_mistakes.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>` : ''}
+                    ${q.follow_up_strategy ? `<div class="iv-prep-detail"><strong>Follow-up Strategy:</strong> ${escapeHtml(q.follow_up_strategy)}</div>` : ''}
                     ${(q.follow_up_questions || []).length ? `<div><strong class="iv-prep-detail">Possible Follow-ups:</strong><ul class="ai-bullet-list">${q.follow_up_questions.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>` : ''}
                 </div>
             `;
-        }).join('') || `<p class="ai-empty-note">No questions generated.</p>`;
+        }).join('') || `<p class="ai-empty-note">No questions match the selected filter.</p>`;
     }
 
-    // ── Generate Preparation Guide -> POST /api/interview/prepare ──
-    genPrepBtn.addEventListener('click', async () => {
+    function applyPrepFilters() {
+        const topicVal = (prepTopicFilter?.value || '').toLowerCase();
+        const diffVal = (prepDiffFilter?.value || '').toLowerCase();
+        const filtered = lastPrepQuestions.filter(q => {
+            const matchTopic = !topicVal || (q.topic || '').toLowerCase().includes(topicVal) || (q.interview_round || '').toLowerCase().includes(topicVal);
+            const matchDiff = !diffVal || (q.difficulty || '').toLowerCase() === diffVal;
+            return matchTopic && matchDiff;
+        });
+        renderPrepCards('iv-prep-questions-list', filtered);
+    }
+
+    prepTopicFilter?.addEventListener('change', applyPrepFilters);
+    prepDiffFilter?.addEventListener('change', applyPrepFilters);
+
+    async function runGeneratePrep(isRegen = false) {
         if (isBusy) return;
         configErr?.classList.add('hidden');
-        const cfg = buildConfig();
+        const extra = {};
+        if (isRegen && seenPrepQuestionTexts.length) {
+            extra.exclude_questions = seenPrepQuestionTexts.slice(-24);
+        }
+        if (isRegen && prepTopicFilter?.value) {
+            extra.topic_filter = prepTopicFilter.value;
+        }
+        const cfg = buildConfig(extra);
         if (cfg.role === 'Custom' && !cfg.custom_role) {
             showConfigError('Please enter a custom job role title.');
             return;
@@ -3198,6 +3438,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
         isBusy = true;
         genPrepBtn.disabled = true;
+        if (prepRegenBtn) prepRegenBtn.disabled = true;
         genPrepBtn.querySelector('.iv-prep-label')?.classList.add('hidden');
         genPrepBtn.querySelector('.iv-prep-loader')?.classList.remove('hidden');
         switchIvTab('prep');
@@ -3209,7 +3450,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const res = await fetch('/api/interview/prepare', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(cfg)
+                body: JSON.stringify(cfg),
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
@@ -3221,9 +3462,41 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const head = document.getElementById('iv-prep-heading');
             const sub  = document.getElementById('iv-prep-sub');
             if (head) head.textContent = `${p.role} (${p.seniority}) — Preparation Guide`;
-            if (sub)  sub.textContent  = `${p.interview_type} · ${p.difficulty} · ${p.duration_minutes} min (${(p.questions || []).length} questions)`;
+            if (sub)  sub.textContent  = `${p.company_style || ''} · ${p.interview_type} · ${p.difficulty} · ${p.duration_minutes} min (${(p.questions || []).length} questions)`;
 
-            renderPrepCards('iv-prep-questions-list', p.questions || []);
+            lastPrepQuestions = Array.isArray(p.questions) ? p.questions : [];
+            lastPrepQuestions.forEach(q => {
+                if (q.question && !seenPrepQuestionTexts.includes(q.question)) {
+                    seenPrepQuestionTexts.push(q.question);
+                }
+            });
+
+            prepFallbackNote?.classList.toggle('hidden', !p.is_fallback);
+
+            if (prepTipsPanel && prepTipsList) {
+                const tips = Array.isArray(p.preparation_tips) ? p.preparation_tips : [];
+                if (tips.length) {
+                    prepTipsList.innerHTML = tips.map(t => `<li>${escapeHtml(t)}</li>`).join('');
+                    if (prepDisclaimer) prepDisclaimer.textContent = p.company_disclaimer || '';
+                    prepTipsPanel.classList.remove('hidden');
+                } else {
+                    prepTipsPanel.classList.add('hidden');
+                }
+            }
+
+            if (prepTopicFilter) {
+                const topics = new Set();
+                (p.available_topics || []).forEach(t => topics.add(t));
+                lastPrepQuestions.forEach(q => { if (q.topic) topics.add(q.topic); });
+                const prev = prepTopicFilter.value;
+                prepTopicFilter.innerHTML = `<option value="">All Topics</option>` +
+                    Array.from(topics).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+                if (prev && topics.has(prev)) prepTopicFilter.value = prev;
+            }
+            if (prepDiffFilter) prepDiffFilter.value = '';
+
+            applyPrepFilters();
+
             const projPanel = document.getElementById('iv-prep-projects-panel');
             if (Array.isArray(p.project_questions) && p.project_questions.length) {
                 renderPrepCards('iv-prep-projects-list', p.project_questions);
@@ -3232,18 +3505,23 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 projPanel?.classList.add('hidden');
             }
             prepOutput?.classList.remove('hidden');
-            showToast('Interview preparation guide ready', 'success');
+            showToast(isRegen ? 'Generated fresh interview questions' : 'Interview preparation guide ready', 'success');
         } catch {
             showConfigError('Could not reach /api/interview/prepare endpoint.');
             prepEmpty?.classList.remove('hidden');
         } finally {
             isBusy = false;
             genPrepBtn.disabled = false;
+            if (prepRegenBtn) prepRegenBtn.disabled = false;
             genPrepBtn.querySelector('.iv-prep-label')?.classList.remove('hidden');
             genPrepBtn.querySelector('.iv-prep-loader')?.classList.add('hidden');
             prepLoading?.classList.add('hidden');
         }
-    });
+    }
+
+    // ── Generate / Regenerate Preparation Guide -> POST /api/interview/prepare ──
+    genPrepBtn.addEventListener('click', () => runGeneratePrep(false));
+    prepRegenBtn?.addEventListener('click', () => runGeneratePrep(true));
 
     // ── Start Live Mock Interview -> POST /api/interview/start ──
     startMockBtn.addEventListener('click', async () => {
@@ -3264,7 +3542,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const res = await fetch('/api/interview/start', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(cfg)
+                body: JSON.stringify(cfg),
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
@@ -3279,11 +3557,15 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             if (answerInput) answerInput.value = '';
             roomErr?.classList.add('hidden');
 
+            const timeMin = Math.max(1, Math.round((data.current_question?.suggested_time_limit_sec || 300) / 60));
             const setText = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
             setText('iv-room-role-badge', `${data.role} · ${data.seniority}`);
-            setText('iv-diff-badge', data.difficulty);
+            setText('iv-room-company-badge', data.company_style || 'General Top MNC');
+            setText('iv-diff-badge', data.adapted_difficulty || data.difficulty);
             setText('iv-progress-text', `Question 1 of ${data.target_questions}`);
             setText('iv-question-topic', data.current_question?.topic || 'Opening');
+            setText('iv-question-round', data.current_question?.interview_round || data.interview_type || 'Mixed');
+            setText('iv-question-timelimit', `~${timeMin} min target`);
             setText('iv-interviewer-reply', data.welcome_message || '');
             setText('iv-question-text', currentQuestionText);
             document.getElementById('iv-coaching-note')?.classList.add('hidden');
@@ -3295,7 +3577,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             roomActive?.classList.remove('hidden');
             startTimer();
             updateMediaStatusBadge();
-            speakText(`${data.welcome_message} ${currentQuestionText}`);
+            speakText(`${data.welcome_message} ${currentQuestionText}`, true);
             showToast('Live mock interview started', 'success');
         } catch {
             showConfigError('Could not reach /api/interview/start endpoint.');
@@ -3309,9 +3591,11 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
     // ── Submit Candidate Answer -> POST /api/interview/answer ──
     submitAnswerBtn?.addEventListener('click', async () => {
-        if (isBusy || !activeSessionId) return;
+        if (isBusy || isSubmittingAnswer || !activeSessionId) return;
         roomErr?.classList.add('hidden');
+        clearAutoSubmitTimer();
         stopRecognition();
+        stopSpeaking();
 
         const answer = (answerInput?.value || '').trim();
         if (!answer) {
@@ -3320,7 +3604,9 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         }
 
         isBusy = true;
+        isSubmittingAnswer = true;
         submitAnswerBtn.disabled = true;
+        setAiState('evaluating');
         submitAnswerBtn.querySelector('.iv-ans-label')?.classList.add('hidden');
         submitAnswerBtn.querySelector('.iv-ans-loader')?.classList.remove('hidden');
 
@@ -3328,11 +3614,12 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const res = await fetch('/api/interview/answer', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken, answer })
+                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken, answer }),
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
                 showRoomError(data?.error || 'Unable to submit answer. Your transcript is preserved.');
+                setAiState('ready');
                 return;
             }
             if (data.session_token) activeSessionToken = data.session_token;
@@ -3366,21 +3653,31 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             if (data.interview_complete || !data.next_question) {
                 document.getElementById('iv-interviewer-reply').textContent = data.interviewer_reply || 'Thank you! Wrapping up your interview now…';
                 document.getElementById('iv-question-text').textContent = 'Generating your final performance report…';
-                speakText(data.interviewer_reply || 'Thank you for completing the interview.');
+                isSubmittingAnswer = false;
+                await speakText(data.interviewer_reply || 'Thank you for completing the interview.', false);
                 await finalizeInterview();
                 return;
             }
 
             currentQuestionText = data.next_question.question;
+            const timeMin = Math.max(1, Math.round((data.next_question.suggested_time_limit_sec || 300) / 60));
             document.getElementById('iv-progress-text').textContent = `Question ${data.next_question.index} of ${prog.target}`;
             document.getElementById('iv-question-topic').textContent = data.next_question.topic || 'Next Topic';
+            const roundEl = document.getElementById('iv-question-round');
+            if (roundEl) roundEl.textContent = data.next_question.interview_round || data.next_question.category || 'Next Round';
+            const tlEl = document.getElementById('iv-question-timelimit');
+            if (tlEl) tlEl.textContent = `~${timeMin} min target`;
             document.getElementById('iv-interviewer-reply').textContent = data.interviewer_reply || '';
             document.getElementById('iv-question-text').textContent = currentQuestionText;
-            speakText(`${data.interviewer_reply || ''} ${currentQuestionText}`);
+
+            isSubmittingAnswer = false;
+            speakText(`${data.interviewer_reply || ''} ${currentQuestionText}`, true);
         } catch {
             showRoomError('Network error submitting answer. Your text is preserved—please retry.');
+            setAiState('ready');
         } finally {
             isBusy = false;
+            isSubmittingAnswer = false;
             submitAnswerBtn.disabled = false;
             submitAnswerBtn.querySelector('.iv-ans-label')?.classList.remove('hidden');
             submitAnswerBtn.querySelector('.iv-ans-loader')?.classList.add('hidden');
@@ -3393,25 +3690,30 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         roomErr?.classList.add('hidden');
         isBusy = true;
         followUpBtn.disabled = true;
+        setAiState('evaluating', 'Preparing Follow-up…');
         try {
             const res = await fetch('/api/interview/follow-up', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken })
+                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken }),
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
                 showRoomError(data?.error || 'Unable to generate a follow-up question yet.');
+                setAiState('ready');
                 return;
             }
             if (data.session_token) activeSessionToken = data.session_token;
             currentQuestionText = data.current_question.question;
             document.getElementById('iv-question-topic').textContent = data.current_question.topic || 'Follow-up';
+            const roundEl = document.getElementById('iv-question-round');
+            if (roundEl) roundEl.textContent = 'Follow-up';
             document.getElementById('iv-interviewer-reply').textContent = 'Let us dig a bit deeper into your previous response:';
             document.getElementById('iv-question-text').textContent = currentQuestionText;
-            speakText(currentQuestionText);
+            speakText(currentQuestionText, true);
         } catch {
             showRoomError('Could not reach follow-up endpoint.');
+            setAiState('ready');
         } finally {
             isBusy = false;
             followUpBtn.disabled = false;
@@ -3437,7 +3739,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
         const setText = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
         setText('iv-rep-title', `${report.role} (${report.seniority}) — Performance Report`);
-        setText('iv-rep-meta', `${report.interview_type} · ${report.difficulty} · ${report.questions_answered}/${report.target_questions} answered`);
+        setText('iv-rep-meta', `${report.company_style || 'General Top MNC'} · ${report.interview_type} · ${report.difficulty} · ${report.duration_minutes || 30} min · ${report.questions_answered}/${report.target_questions} answered`);
         setText('iv-rep-score', `${report.overall_score} / 100`);
         setText('iv-rep-band', report.assessment_band || 'Developing');
         setText('iv-rep-disclaimer', report.disclaimer || '');
@@ -3446,10 +3748,33 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
         if (catEl && report.category_scores) {
             catEl.innerHTML = Object.values(report.category_scores).map(c => `
                 <div class="criteria-row">
-                    <div class="criteria-row-head"><span>${escapeHtml(c.label)}</span><span>${c.average} / 5 (${c.score_100}%)</span></div>
+                    <div class="criteria-row-head"><span>${escapeHtml(c.label)}${c.weight_pct ? ` (${c.weight_pct}%)` : ''}</span><span>${c.average} / 5 (${c.score_100}%)</span></div>
                     <div class="criteria-track"><div class="criteria-fill" style="width:${c.score_100}%"></div></div>
                 </div>
             `).join('');
+        }
+
+        const roundsEl = document.getElementById('iv-rep-rounds');
+        if (roundsEl) {
+            const rp = report.round_performance || [];
+            roundsEl.innerHTML = rp.length
+                ? rp.map(r => `
+                    <div class="criteria-row">
+                        <div class="criteria-row-head"><span>${escapeHtml(r.round)} (${r.questions}Q)</span><span>${r.avg_score_100}%</span></div>
+                        <div class="criteria-track"><div class="criteria-fill" style="width:${r.avg_score_100}%"></div></div>
+                    </div>
+                `).join('')
+                : `<p class="ai-empty-note">No round breakdown available yet.</p>`;
+        }
+
+        const topicsEl = document.getElementById('iv-rep-topics');
+        if (topicsEl) {
+            const st = report.strongest_topics || [];
+            const wt = report.weakest_topics || [];
+            topicsEl.innerHTML = (st.length || wt.length)
+                ? `${st.length ? `<div class="ai-skill-group-title">Strongest Topics</div><div class="iv-topic-row">${st.map(t => `<span class="soft-tag tag-mint">${escapeHtml(t.topic)} (${t.score_100}%)</span>`).join('')}</div>` : ''}
+                   ${wt.length ? `<div class="ai-skill-group-title" style="margin-top:8px;">Topics to Strengthen</div><div class="iv-topic-row">${wt.map(t => `<span class="soft-tag tag-pink">${escapeHtml(t.topic)} (${t.score_100}%)</span>`).join('')}</div>` : ''}`
+                : `<p class="ai-empty-note">Topic metrics will appear after completing evaluated turns.</p>`;
         }
 
         const hiEl = document.getElementById('iv-rep-highlights');
@@ -3461,8 +3786,12 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
 
         const gapsEl = document.getElementById('iv-rep-gaps');
         if (gapsEl) {
-            const g = [...(report.technical_knowledge_gaps || []), ...(report.revision_topics || []).map(t => `Revise: ${t}`)];
-            gapsEl.innerHTML = g.length ? `<ul class="ai-bullet-list">${g.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : `<p class="ai-empty-note">No major gaps flagged.</p>`;
+            const inc = (report.incorrect_concepts || []).map(x => `<li><strong>Incorrect Concept:</strong> ${escapeHtml(x)}</li>`);
+            const mg = (report.missed_concepts || []).map(x => `<li><strong>Missed:</strong> ${escapeHtml(x)}</li>`);
+            const g = (report.technical_knowledge_gaps || []).map(x => `<li>${escapeHtml(x)}</li>`);
+            const rev = (report.revision_topics || []).map(t => `<li><strong>Revise:</strong> ${escapeHtml(t)}</li>`);
+            const all = [...inc, ...g, ...mg, ...rev];
+            gapsEl.innerHTML = all.length ? `<ul class="ai-bullet-list">${all.join('')}</ul>` : `<p class="ai-empty-note">No major gaps flagged.</p>`;
         }
 
         const commEl = document.getElementById('iv-rep-comm');
@@ -3472,6 +3801,24 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 ${report.project_feedback ? `<p class="ai-entry-desc"><strong>Project Feedback:</strong> ${escapeHtml(report.project_feedback)}</p>` : ''}
                 ${c.length ? `<ul class="ai-bullet-list">${c.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
             `;
+        }
+
+        const codingSdEl = document.getElementById('iv-rep-coding-sd');
+        if (codingSdEl) {
+            const cf = report.coding_feedback || '';
+            const sf = report.system_design_feedback || '';
+            codingSdEl.innerHTML = (cf || sf)
+                ? `${cf ? `<p class="ai-entry-desc"><strong>Coding Feedback:</strong> ${escapeHtml(cf)}</p>` : ''}
+                   ${sf ? `<p class="ai-entry-desc" style="margin-top:6px;"><strong>System Design Feedback:</strong> ${escapeHtml(sf)}</p>` : ''}`
+                : `<p class="ai-empty-note">Not heavily tested in this round type.</p>`;
+        }
+
+        const roadEl = document.getElementById('iv-rep-roadmap');
+        if (roadEl) {
+            const rm = report.learning_roadmap || [];
+            roadEl.innerHTML = rm.length
+                ? `<ol class="iv-roadmap-list">${rm.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
+                : `<p class="ai-empty-note">Complete more turns to unlock a personalized study roadmap.</p>`;
         }
 
         const nextEl = document.getElementById('iv-rep-next');
@@ -3488,15 +3835,20 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             turnsEl.innerHTML = turns.length
                 ? turns.map(t => {
                     const ev = t.evaluation || {};
+                    const incorrectChips = (ev.incorrect_concepts || []).map(m => `<span class="ai-chip">${escapeHtml('✗ ' + m)}</span>`).join('');
+                    const missingChips = (ev.missing_concepts || []).map(m => `<span class="ai-chip ai-chip-violet">${escapeHtml('Missing: ' + m)}</span>`).join('');
                     return `
                         <div class="iv-prep-card">
                             <div class="suggestion-head">
-                                <span class="soft-tag tag-violet">Q${t.turn_number} · ${escapeHtml(t.topic || 'General')}</span>
+                                <div class="suggestion-badges">
+                                    <span class="soft-tag tag-violet">Q${t.turn_number} · ${escapeHtml(t.interview_round || t.topic || 'General')}</span>
+                                    <span class="soft-tag tag-cyan">${escapeHtml(t.topic || 'General')}</span>
+                                </div>
                                 <span class="soft-tag ${t.turn_score_100 >= 70 ? 'tag-mint' : 'tag-pink'}">Score: ${t.turn_score_100}/100</span>
                             </div>
                             <div class="iv-prep-q">${escapeHtml(t.question)}</div>
                             <div class="iv-prep-detail"><strong>Your Answer:</strong> ${escapeHtml(t.answer)}</div>
-                            ${(ev.missing_concepts || []).length ? `<div class="ai-chip-wrap">${ev.missing_concepts.map(m => `<span class="ai-chip">${escapeHtml(m)}</span>`).join('')}</div>` : ''}
+                            ${(incorrectChips || missingChips) ? `<div class="ai-chip-wrap">${incorrectChips}${missingChips}</div>` : ''}
                             <div class="iv-prep-detail"><strong>Suggested Improvement:</strong> ${escapeHtml(ev.suggested_improvement || '')}</div>
                             ${ev.stronger_answer_example ? `<div class="iv-prep-detail"><strong>Stronger Answer Example:</strong> ${escapeHtml(ev.stronger_answer_example)}</div>` : ''}
                         </div>
@@ -3515,7 +3867,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const res = await fetch('/api/interview/end', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken })
+                body: JSON.stringify({ session_id: activeSessionId, session_token: activeSessionToken }),
             });
             const data = await res.json();
             if (res.ok && data.success && data.report) {
@@ -3567,7 +3919,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             <div class="iv-history-item">
                 <div>
                     <div class="activity-role">${escapeHtml(h.role)} (${escapeHtml(h.seniority || '')})</div>
-                    <div class="activity-meta">${escapeHtml(h.interview_type || 'Mixed')} · ${h.questions_answered ?? 0} answered · ${new Date(h.created_at).toLocaleString()}</div>
+                    <div class="activity-meta">${escapeHtml(h.company_style || 'General Top MNC')} · ${escapeHtml(h.interview_type || 'Mixed')} · ${escapeHtml(h.difficulty || '')} · ${h.questions_answered ?? 0} answered · ${new Date(h.created_at).toLocaleString()}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <span class="soft-tag ${h.overall_score >= 65 ? 'tag-mint' : 'tag-pink'}">${h.overall_score}/100 · ${escapeHtml(h.assessment_band || '')}</span>
@@ -3590,7 +3942,6 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
                 return;
             }
         } catch {}
-        // Fallback to localStorage copy
         try {
             const localArr = JSON.parse(localStorage.getItem(IV_HISTORY_KEY) || '[]');
             const found = localArr.find(x => x.session_id === sid);
@@ -3609,7 +3960,7 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
             const res = await fetch(`/api/interview/report/${encodeURIComponent(currentReport.session_id)}/pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ session_token: currentReport.session_token || null })
+                body: JSON.stringify({ session_token: currentReport.session_token || null }),
             });
             if (!res.ok) {
                 showToast('Unable to export PDF report right now.', 'error');
