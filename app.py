@@ -44,6 +44,12 @@ from services.interview_engine import (
 from services.interview_store import get_stable_secret_key
 from services.interview_report_pdf import generate_interview_report_pdf
 from services.elevenlabs_tts import ElevenLabsTTSError, is_elevenlabs_configured, synthesize_speech
+from services.skill_benchmark_service import (
+    BenchmarkError,
+    get_role_benchmark_overview,
+    get_role_seniority_benchmark,
+    list_supported_roles,
+)
 
 app = Flask(__name__)
 app.secret_key = get_stable_secret_key()
@@ -781,6 +787,49 @@ def interview_report_pdf_endpoint(session_id):
             'Cache-Control': 'no-store',
         },
     )
+
+
+@app.route('/api/skill-gap/roles', methods=['GET'])
+def skill_gap_roles_endpoint():
+    """Return supported job roles and competency taxonomy metadata for Skill Gap Phase 1."""
+    try:
+        payload = list_supported_roles()
+        return jsonify({'success': True, **payload}), 200
+    except BenchmarkError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load supported competency roles.'}), 500
+
+
+@app.route('/api/skill-gap/benchmarks/<role_id>', methods=['GET'])
+def skill_gap_role_overview_endpoint(role_id):
+    """Return available seniority benchmark summaries for a specific job role."""
+    try:
+        overview = get_role_benchmark_overview(role_id)
+        return jsonify({'success': True, **overview}), 200
+    except BenchmarkError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load role benchmark overview.'}), 500
+
+
+@app.route('/api/skill-gap/benchmarks/<role_id>/<path:seniority>', methods=['GET'])
+def skill_gap_role_seniority_endpoint(role_id, seniority):
+    """Return normalized role competency benchmark for the selected role and seniority."""
+    skill_category = request.args.get('category') or None
+    skill_type = request.args.get('skill_type') or None
+    try:
+        benchmark = get_role_seniority_benchmark(
+            role_id,
+            seniority,
+            skill_category=skill_category,
+            skill_type=skill_type,
+        )
+        return jsonify({'success': True, **benchmark}), 200
+    except BenchmarkError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load competency benchmark.'}), 500
 
 
 if __name__ == '__main__':

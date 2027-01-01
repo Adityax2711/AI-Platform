@@ -3526,6 +3526,141 @@ select:focus {
     margin-top: 6px;
 }
 
+/* ════════════════════════════════════════════════════════════
+   SKILL GAP ANALYSIS — PHASE 1 BENCHMARK EXPLORER
+   ════════════════════════════════════════════════════════════ */
+.sg-controls-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sg-filter-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1.1fr auto;
+    gap: 14px;
+    align-items: end;
+}
+
+.sg-type-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.sg-role-desc {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--cloud-white);
+    border: 1px solid var(--border-subtle);
+}
+
+.sg-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+}
+
+.sg-stat-card {
+    padding: 15px 18px;
+    border-radius: 14px;
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.sg-stat-blue    { background: linear-gradient(155deg, #FFFFFF 0%, #EEF4FF 100%); border-color: rgba(221, 231, 255, 0.95); }
+.sg-stat-violet  { background: linear-gradient(155deg, #FFFFFF 0%, #F4F1FF 100%); border-color: rgba(185, 167, 255, 0.55); }
+.sg-stat-mint    { background: linear-gradient(155deg, #FFFFFF 0%, #ECFAF4 100%); border-color: rgba(169, 222, 200, 0.65); }
+.sg-stat-neutral { background: #FFFFFF; }
+
+.sg-stat-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.sg-stat-value {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.38rem;
+    font-weight: 800;
+    color: var(--navy-text);
+    line-height: 1.25;
+}
+
+.sg-stat-sub {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.sg-prof-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 170px;
+}
+
+.sg-prof-bars {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.sg-prof-seg {
+    width: 14px;
+    height: 7px;
+    border-radius: 3px;
+    background: #E6ECF7;
+}
+
+.sg-prof-seg.filled {
+    background: var(--violet);
+}
+
+.sg-prof-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--navy-text);
+    white-space: nowrap;
+}
+
+.sg-imp-badge {
+    display: inline-flex;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 0.73rem;
+    font-weight: 700;
+}
+
+.sg-imp-critical { background: #FDECEF; color: #9F2A47; }
+.sg-imp-high     { background: #F1EDFF; color: #5B43BE; }
+.sg-imp-medium   { background: #EBF3FF; color: #2B56A8; }
+.sg-imp-low      { background: #EDF8F3; color: #1E6D50; }
+
+.sg-weight-mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--navy-text);
+}
+
+@media (max-width: 1080px) {
+    .sg-filter-grid { grid-template-columns: 1fr 1fr; }
+    .sg-summary-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+    .sg-filter-grid,
+    .sg-summary-grid { grid-template-columns: 1fr; }
+}
+
 /* Live Mock Interview Room */
 .iv-room-active {
     display: flex;

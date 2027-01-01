@@ -110,7 +110,7 @@
                             <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
                         </svg>
                         <span>Skill Gap Analysis</span>
-                        <span class="nav-meta-soon">Soon</span>
+                        <span class="nav-dot-live" title="Role Competency Benchmark Engine active"></span>
                     </button>
                     <button class="nav-item" data-nav="interview">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -1318,30 +1318,152 @@
                 </section>
 
                 <!-- ═══════════════════════════════════════════════
-                     VIEW 6: SKILL GAP ANALYSIS (COMING SOON)
+                     VIEW 6: SKILL GAP ANALYSIS — PHASE 1 BENCHMARK ENGINE
                 ═══════════════════════════════════════════════ -->
-                <section class="view-section" id="view-skillgap" data-title="Skill Gap Analysis" data-subtitle="Identify competency gaps and upskilling recommendations">
-                    <div class="coming-soon-hero cs-mint">
-                        <div class="cs-badge">Coming Soon</div>
-                        <h2>Skill Gap Analysis</h2>
-                        <p>Map candidate strengths against role benchmarks to identify missing technical skills, estimate ramp-up time, and recommend onboarding plans.</p>
+                <section class="view-section" id="view-skillgap" data-title="Skill Gap Analysis" data-subtitle="Phase 1: Role Competency Benchmark Engine &amp; seniority expectations">
+
+                    <div class="editorial-welcome">
+                        <div class="welcome-copy">
+                            <div class="workspace-meta">
+                                <span class="workspace-meta-item"><span class="status-dot"></span>Benchmark Engine Live</span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item">Phase 1 · Foundation</span>
+                                <span class="meta-sep">/</span>
+                                <span class="workspace-meta-item" id="sg-version-meta">Version —</span>
+                            </div>
+                            <h2 class="welcome-title">Role Competency Benchmark Explorer</h2>
+                            <p class="welcome-desc">Inspect validated, seniority-scaled skill benchmarks, Must Have vs Preferred priorities, and normalized weights loaded directly from the HireAI backend database.</p>
+                        </div>
+                        <button type="button" class="btn-secondary btn-sm" id="sg-refresh-btn">Refresh Benchmarks</button>
                     </div>
 
-                    <div class="cs-grid-3">
+                    <!-- Controls Panel -->
+                    <div class="editorial-panel sg-controls-panel">
+                        <div class="sg-filter-grid">
+                            <div class="field-group">
+                                <label for="sg-role-select">Job Role</label>
+                                <div class="select-control">
+                                    <select id="sg-role-select">
+                                        <option value="">Loading roles…</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-seniority-select">Seniority Level</label>
+                                <div class="select-control">
+                                    <select id="sg-seniority-select">
+                                        <option value="Fresher / Graduate">Fresher / Graduate</option>
+                                        <option value="Junior" selected>Junior</option>
+                                        <option value="Mid-Level">Mid-Level</option>
+                                        <option value="Senior">Senior</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-category-select">Skill Category</label>
+                                <div class="select-control">
+                                    <select id="sg-category-select">
+                                        <option value="">All Categories</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label>Skill Type</label>
+                                <div class="sg-type-pills" role="group" aria-label="Skill type filter">
+                                    <button type="button" class="template-pill active" data-sg-type="">All</button>
+                                    <button type="button" class="template-pill" data-sg-type="Must Have">Must Have</button>
+                                    <button type="button" class="template-pill" data-sg-type="Preferred">Preferred</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="sg-role-desc" id="sg-role-desc"></p>
+                    </div>
+
+                    <!-- Summary Metrics Strip -->
+                    <div class="sg-summary-grid" id="sg-summary-grid">
+                        <div class="sg-stat-card sg-stat-blue">
+                            <span class="sg-stat-label">Skills in Benchmark</span>
+                            <strong class="sg-stat-value" id="sg-stat-total">—</strong>
+                            <span class="sg-stat-sub" id="sg-stat-filtered">Showing —</span>
+                        </div>
+                        <div class="sg-stat-card sg-stat-violet">
+                            <span class="sg-stat-label">Must Have Share</span>
+                            <strong class="sg-stat-value" id="sg-stat-must">—</strong>
+                            <span class="sg-stat-sub" id="sg-stat-must-count">— core skills</span>
+                        </div>
+                        <div class="sg-stat-card sg-stat-mint">
+                            <span class="sg-stat-label">Preferred Share</span>
+                            <strong class="sg-stat-value" id="sg-stat-pref">—</strong>
+                            <span class="sg-stat-sub" id="sg-stat-pref-count">— preferred skills</span>
+                        </div>
+                        <div class="sg-stat-card sg-stat-neutral">
+                            <span class="sg-stat-label">Normalized Weight Sum</span>
+                            <strong class="sg-stat-value" id="sg-stat-weight">—</strong>
+                            <span class="sg-stat-sub">Scale: 1 Beginner – 5 Expert</span>
+                        </div>
+                    </div>
+
+                    <!-- Benchmark Table Panel -->
+                    <div class="editorial-panel">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title" id="sg-table-heading">Role Competency Matrix</h3>
+                                <p class="panel-subtitle" id="sg-table-sub">Select a role and seniority level to inspect required proficiencies</p>
+                            </div>
+                            <span class="soft-tag tag-mint" id="sg-active-badge">Active</span>
+                        </div>
+
+                        <div class="resume-error-alert hidden" id="sg-error-box" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span id="sg-error-text"></span>
+                        </div>
+
+                        <div class="resume-loading-state hidden" id="sg-loading-state">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Loading role competency benchmarks…</h4>
+                            <p>Fetching validated skills and normalized weights from SQLite.</p>
+                        </div>
+
+                        <div class="editorial-empty compact-empty hidden" id="sg-empty-state">
+                            <h4 id="sg-empty-title">No benchmark skills available</h4>
+                            <p id="sg-empty-desc">Try clearing filters or choose one of the 11 seeded roles.</p>
+                        </div>
+
+                        <div class="table-scroll" id="sg-table-wrap">
+                            <table class="data-table sg-table">
+                                <thead>
+                                    <tr>
+                                        <th>Skill Name</th>
+                                        <th>Category</th>
+                                        <th>Type</th>
+                                        <th>Required Proficiency</th>
+                                        <th>Importance</th>
+                                        <th>Weight</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sg-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Upcoming Phases (Clearly Marked) -->
+                    <div class="cs-grid-2">
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-mint">Benchmarks</span>
-                            <h3>Role Competency Matrix</h3>
-                            <p>Compare candidates against target standards for AI Researcher, Data Scientist, Software Engineer, and Cybersecurity Analyst.</p>
+                            <span class="soft-tag tag-pink">Coming in Phase 2</span>
+                            <h3>Candidate Gap Severity Tagging</h3>
+                            <p>Compare extracted candidate skills against these validated benchmarks to separate critical must-have gaps from coachable areas.</p>
                         </div>
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-pink">Diagnostics</span>
-                            <h3>Gap Severity Tagging</h3>
-                            <p>Separate critical must-have skill gaps from coachable nice-to-have proficiencies.</p>
-                        </div>
-                        <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-lavender">Growth</span>
-                            <h3>90-Day Upskilling Path</h3>
-                            <p>Generate tailored onboarding milestones for high-potential hires with minor gaps.</p>
+                            <span class="soft-tag tag-lavender">Coming in Phase 3</span>
+                            <h3>AI Upskilling &amp; 90-Day Plan</h3>
+                            <p>Generate tailored learning roadmaps and milestone tracking once candidate-to-role gap analysis is active.</p>
                         </div>
                     </div>
                 </section>

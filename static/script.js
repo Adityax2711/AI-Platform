@@ -122,6 +122,9 @@ function navigateTo(viewName) {
     if (viewName !== 'interview' && typeof window.HireAIStopInterviewMedia === 'function') {
         window.HireAIStopInterviewMedia();
     }
+    if (viewName === 'skillgap' && typeof window.HireAILoadSkillGapBenchmarks === 'function') {
+        window.HireAILoadSkillGapBenchmarks();
+    }
 }
 
 document.addEventListener('click', e => {
@@ -4016,6 +4019,218 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     });
 
     getActiveResumeId();
+})();
+
+/* ══════════════════════════════════════════════════
+   10B. SKILL GAP ANALYSIS — PHASE 1 BENCHMARK EXPLORER
+══════════════════════════════════════════════════ */
+(function initSkillGapBenchmarks() {
+    const roleSelect     = document.getElementById('sg-role-select');
+    const senioritySel   = document.getElementById('sg-seniority-select');
+    const categorySel    = document.getElementById('sg-category-select');
+    const typePills      = document.querySelectorAll('[data-sg-type]');
+    const refreshBtn     = document.getElementById('sg-refresh-btn');
+    const versionMeta    = document.getElementById('sg-version-meta');
+    const roleDescEl     = document.getElementById('sg-role-desc');
+    const tableHeadEl    = document.getElementById('sg-table-heading');
+    const tableSubEl     = document.getElementById('sg-table-sub');
+    const activeBadgeEl  = document.getElementById('sg-active-badge');
+    const errorBox       = document.getElementById('sg-error-box');
+    const errorText      = document.getElementById('sg-error-text');
+    const loadingState   = document.getElementById('sg-loading-state');
+    const emptyState     = document.getElementById('sg-empty-state');
+    const emptyTitle     = document.getElementById('sg-empty-title');
+    const emptyDesc      = document.getElementById('sg-empty-desc');
+    const tableWrap      = document.getElementById('sg-table-wrap');
+    const tableBody      = document.getElementById('sg-table-body');
+
+    if (!roleSelect || !senioritySel || !tableBody) return;
+
+    let rolesLoaded = false;
+    let selectedType = '';
+    let activeRequestToken = 0;
+
+    function showError(msg) {
+        if (errorText) errorText.textContent = msg;
+        errorBox?.classList.remove('hidden');
+    }
+
+    function clearError() {
+        errorBox?.classList.add('hidden');
+    }
+
+    function setSummary(summary, version) {
+        const setText = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setText('sg-stat-total', summary ? summary.total_skills : '—');
+        setText('sg-stat-filtered', summary ? `Showing ${summary.filtered_skills} skill${summary.filtered_skills === 1 ? '' : 's'}` : 'Showing —');
+        setText('sg-stat-must', summary ? `${summary.must_have_weight_pct}%` : '—');
+        setText('sg-stat-must-count', summary ? `${summary.must_have_count} core skills` : '— core skills');
+        setText('sg-stat-pref', summary ? `${summary.preferred_weight_pct}%` : '—');
+        setText('sg-stat-pref-count', summary ? `${summary.preferred_count} preferred skills` : '— preferred skills');
+        setText('sg-stat-weight', summary ? Number(summary.weight_sum || 0).toFixed(2) : '—');
+        if (version && versionMeta) versionMeta.textContent = `Version ${version}`;
+    }
+
+    function renderProficiencyBars(level, label) {
+        const segs = [1, 2, 3, 4, 5].map(n =>
+            `<span class="sg-prof-seg${n <= level ? ' filled' : ''}"></span>`
+        ).join('');
+        return `<div class="sg-prof-cell"><span class="sg-prof-bars" aria-hidden="true">${segs}</span><span class="sg-prof-label">${level}/5 · ${escapeHtml(label || '')}</span></div>`;
+    }
+
+    async function fetchRoles(force = false) {
+        if (rolesLoaded && !force) return true;
+        clearError();
+        try {
+            const res = await fetch('/api/skill-gap/roles');
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showError(data?.error || 'Unable to load supported roles from backend.');
+                return false;
+            }
+            const roles = Array.isArray(data.roles) ? data.roles : [];
+            const prevVal = roleSelect.value;
+            roleSelect.innerHTML = roles.map(r =>
+                `<option value="${escapeHtml(r.role_id)}">${escapeHtml(r.role_name)}${r.is_custom ? ' (Extension Ready)' : ` (${r.skill_count} skills)`}</option>`
+            ).join('');
+
+            if (prevVal && roles.some(r => r.role_id === prevVal)) {
+                roleSelect.value = prevVal;
+            } else if (roles.some(r => r.role_id === 'ai_engineer')) {
+                roleSelect.value = 'ai_engineer';
+            }
+
+            if (versionMeta && data.benchmark_version) {
+                versionMeta.textContent = `Version ${data.benchmark_version}`;
+            }
+
+            if (Array.isArray(data.seniority_levels) && data.seniority_levels.length) {
+                const prevSen = senioritySel.value;
+                senioritySel.innerHTML = data.seniority_levels.map(s =>
+                    `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`
+                ).join('');
+                senioritySel.value = data.seniority_levels.includes(prevSen) ? prevSen : 'Junior';
+            }
+
+            rolesLoaded = true;
+            return true;
+        } catch {
+            showError('Could not connect to /api/skill-gap/roles. Verify the Flask server is running.');
+            return false;
+        }
+    }
+
+    async function fetchBenchmark(updateCategoryOptions = false) {
+        const roleId = roleSelect.value;
+        const seniority = senioritySel.value;
+        if (!roleId || !seniority) return;
+
+        const reqId = ++activeRequestToken;
+        clearError();
+        loadingState?.classList.remove('hidden');
+        emptyState?.classList.add('hidden');
+        tableWrap?.classList.add('hidden');
+
+        const params = new URLSearchParams();
+        if (categorySel?.value) params.set('category', categorySel.value);
+        if (selectedType) params.set('skill_type', selectedType);
+        const qs = params.toString();
+        const url = `/api/skill-gap/benchmarks/${encodeURIComponent(roleId)}/${encodeURIComponent(seniority)}${qs ? '?' + qs : ''}`;
+
+        try {
+            const res = await fetch(url);
+            const data = await res.json();
+            if (reqId !== activeRequestToken) return;
+
+            if (!res.ok || !data.success) {
+                setSummary(null, data?.benchmark_version);
+                showError(data?.error || 'Unable to load benchmark data.');
+                return;
+            }
+
+            if (roleDescEl) roleDescEl.textContent = data.role_description || '';
+            if (tableHeadEl) tableHeadEl.textContent = `${data.role_name} — ${data.seniority_level}`;
+            if (tableSubEl) {
+                tableSubEl.textContent = data.benchmarks_available
+                    ? `Benchmark v${data.benchmark_version} · Backend-normalized competency requirements`
+                    : (data.message || 'No benchmark data available for this role yet.');
+            }
+            if (activeBadgeEl) {
+                activeBadgeEl.textContent = data.benchmarks_available ? 'Active Benchmark' : 'Extension Ready';
+                activeBadgeEl.className = `soft-tag ${data.benchmarks_available ? 'tag-mint' : 'tag-lavender'}`;
+            }
+
+            setSummary(data.summary, data.benchmark_version);
+
+            if (updateCategoryOptions && categorySel) {
+                const cats = Array.isArray(data.available_categories) ? data.available_categories : [];
+                const prevCat = categorySel.value;
+                categorySel.innerHTML = `<option value="">All Categories</option>` +
+                    cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+                if (prevCat && cats.includes(prevCat)) categorySel.value = prevCat;
+            }
+
+            const skills = Array.isArray(data.skills) ? data.skills : [];
+            if (!skills.length) {
+                if (emptyTitle) {
+                    emptyTitle.textContent = data.is_custom
+                        ? 'Custom Role — No Arbitrary Benchmarks Generated'
+                        : 'No skills match the active filters';
+                }
+                if (emptyDesc) {
+                    emptyDesc.textContent = data.is_custom
+                        ? 'This validated extension slot is ready for future custom recruiter benchmarks.'
+                        : 'Reset the category or skill type filter to view all competencies for this role.';
+                }
+                emptyState?.classList.remove('hidden');
+                return;
+            }
+
+            tableBody.innerHTML = skills.map(s => {
+                const impCls = `sg-imp-${String(s.importance || 'medium').toLowerCase()}`;
+                const typeTagCls = s.skill_type === 'Must Have' ? 'tag-violet' : 'tag-blue';
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(s.skill_name)}</strong></td>
+                        <td><span class="soft-tag tag-lavender">${escapeHtml(s.skill_category)}</span></td>
+                        <td><span class="soft-tag ${typeTagCls}">${escapeHtml(s.skill_type)}</span></td>
+                        <td>${renderProficiencyBars(s.required_proficiency, s.proficiency_label)}</td>
+                        <td><span class="sg-imp-badge ${impCls}">${escapeHtml(s.importance)}</span></td>
+                        <td><span class="sg-weight-mono">${Number(s.weight_pct).toFixed(1)}%</span></td>
+                    </tr>
+                `;
+            }).join('');
+            tableWrap?.classList.remove('hidden');
+        } catch {
+            if (reqId !== activeRequestToken) return;
+            setSummary(null);
+            showError('Network error fetching benchmark data from the Flask backend.');
+        } finally {
+            if (reqId === activeRequestToken) loadingState?.classList.add('hidden');
+        }
+    }
+
+    async function loadSkillGapView(forceRoles = false) {
+        const ok = await fetchRoles(forceRoles);
+        if (ok) await fetchBenchmark(true);
+    }
+
+    roleSelect.addEventListener('change', () => {
+        if (categorySel) categorySel.value = '';
+        fetchBenchmark(true);
+    });
+    senioritySel.addEventListener('change', () => fetchBenchmark(false));
+    categorySel?.addEventListener('change', () => fetchBenchmark(false));
+    typePills.forEach(btn => {
+        btn.addEventListener('click', () => {
+            selectedType = btn.dataset.sgType || '';
+            typePills.forEach(p => p.classList.toggle('active', p === btn));
+            fetchBenchmark(false);
+        });
+    });
+    refreshBtn?.addEventListener('click', () => loadSkillGapView(true));
+
+    window.HireAILoadSkillGapBenchmarks = () => loadSkillGapView(false);
 })();
 
 /* ══════════════════════════════════════════════════
