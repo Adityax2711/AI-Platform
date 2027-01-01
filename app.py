@@ -50,6 +50,13 @@ from services.skill_benchmark_service import (
     get_role_seniority_benchmark,
     list_supported_roles,
 )
+from services.skill_extraction_service import (
+    SkillExtractionError,
+    extract_and_map_resume_skills,
+    get_candidate_skill_profile,
+    get_extraction_by_id,
+    list_owner_extractions,
+)
 
 app = Flask(__name__)
 app.secret_key = get_stable_secret_key()
@@ -204,6 +211,7 @@ def upload_resume():
         _EPHEMERAL_RESUME_CACHE[resume_id] = {
             'text': result['extracted_text'],
             'filename': safe_filename,
+            'page_count': result['page_count'],
             'owner_id': _get_session_owner_id(),
             'candidate': None,
             'created_at': time.time(),
@@ -830,6 +838,152 @@ def skill_gap_role_seniority_endpoint(role_id, seniority):
         return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
     except Exception:
         return jsonify({'success': False, 'error': 'Unable to load competency benchmark.'}), 500
+
+
+@app.route('/api/skill-gap/extract', methods=['POST'])
+def skill_gap_extract_endpoint():
+    """Phase 2: Extract skills & grounded resume evidence, mapped conservatively to Phase 1 taxonomy."""
+    owner_id = _get_session_owner_id()
+    resume_text = None
+    resume_id = None
+    candidate_id = None
+    source_filename = None
+    page_count = None
+    temp_path = None
+
+    try:
+        if request.content_type and 'multipart/form-data' in request.content_type.lower():
+            if 'resume' not in request.files:
+                return jsonify({'success': False, 'error': 'No PDF file was uploaded.'}), 400
+            uploaded_file = request.files['resume']
+            raw_filename = (uploaded_file.filename or '').strip()
+            if not raw_filename or not raw_filename.lower().endswith('.pdf'):
+                return jsonify({'success': False, 'error': 'Invalid file format. Only PDF (.pdf) files are accepted.'}), 400
+
+            safe_filename = secure_filename(raw_filename) or 'resume.pdf'
+            if not safe_filename.lower().endswith('.pdf'):
+                safe_filename = 'resume.pdf'
+
+            file_bytes = uploaded_file.stream.read(MAX_RESUME_SIZE_BYTES + 1)
+            if not file_bytes:
+                return jsonify({'success': False, 'error': 'The uploaded PDF file is empty.'}), 400
+            if len(file_bytes) > MAX_RESUME_SIZE_BYTES:
+                return jsonify({'success': False, 'error': 'File exceeds the maximum allowed size of 5 MB.'}), 413
+            if not validate_pdf_signature(file_bytes[:5]):
+                return jsonify({'success': False, 'error': 'Invalid PDF file signature.'}), 400
+
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
+                tmp.write(file_bytes)
+                temp_path = tmp.name
+
+            parsed = extract_resume_text(temp_path)
+            _prune_resume_cache()
+            resume_id = uuid.uuid4().hex
+            _EPHEMERAL_RESUME_CACHE[resume_id] = {
+                'text': parsed['extracted_text'],
+                'filename': safe_filename,
+                'page_count': parsed['page_count'],
+                'owner_id': owner_id,
+                'candidate': None,
+                'created_at': time.time(),
+            }
+            resume_text = parsed['extracted_text']
+            source_filename = safe_filename
+            page_count = parsed['page_count']
+            candidate_id = (request.form.get('candidate_id') or '').strip() or None
+        else:
+            data = request.get_json(silent=True)
+            if not isinstance(data, dict):
+                return jsonify({'success': False, 'error': 'Expected JSON payload with resume_id or multipart PDF upload.'}), 400
+            candidate_id = data.get('candidate_id') if isinstance(data.get('candidate_id'), str) else None
+            raw_rid = data.get('resume_id')
+            if isinstance(raw_rid, str) and raw_rid.strip():
+                _prune_resume_cache()
+                cached = _EPHEMERAL_RESUME_CACHE.get(raw_rid.strip())
+                if not cached:
+                    return jsonify({'success': False, 'error': 'Resume reference was not found or expired. Please upload the PDF again.'}), 404
+                if cached.get('owner_id') != owner_id:
+                    return jsonify({'success': False, 'error': 'Unauthorized access to resume reference.'}), 403
+                resume_id = raw_rid.strip()
+                resume_text = cached['text']
+                source_filename = cached.get('filename')
+                page_count = cached.get('page_count')
+            elif isinstance(data.get('resume_text'), str) and data.get('resume_text').strip():
+                resume_text = data['resume_text']
+                source_filename = None
+                page_count = None
+            else:
+                return jsonify({'success': False, 'error': 'Provide a valid resume_id or upload a PDF resume.'}), 400
+
+        profile = extract_and_map_resume_skills(
+            resume_text=resume_text,
+            owner_id=owner_id,
+            resume_id=resume_id,
+            candidate_id=candidate_id,
+            source_filename=source_filename,
+            page_count=page_count,
+        )
+        summary = profile['extraction_summary']
+        return jsonify({
+            'success': True,
+            'extraction_id': profile['extraction_id'],
+            'extraction_status': profile['extraction_status'],
+            'candidate_id': profile['candidate_id'],
+            'resume_id': profile.get('resume_id'),
+            'extracted_skill_count': summary['extracted_skill_count'],
+            'unmatched_skill_count': summary['unmatched_skill_count'],
+            'extraction_summary': summary,
+            'profile': profile,
+        }), 200
+    except ResumeParseError as exc:
+        return jsonify({'success': False, 'error': exc.message}), exc.status_code
+    except SkillExtractionError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to extract resume skills right now.'}), 500
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+
+
+@app.route('/api/skill-gap/extractions', methods=['GET'])
+def skill_gap_list_extractions_endpoint():
+    """Return recent Phase 2 extraction summaries belonging strictly to the current session owner."""
+    owner_id = _get_session_owner_id()
+    try:
+        items = list_owner_extractions(owner_id=owner_id)
+        return jsonify({'success': True, 'extractions': items}), 200
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load skill extraction history.'}), 500
+
+
+@app.route('/api/skill-gap/extractions/<extraction_id>', methods=['GET'])
+def skill_gap_get_extraction_endpoint(extraction_id):
+    """Retrieve a specific owner-authorized Phase 2 skill extraction profile."""
+    owner_id = _get_session_owner_id()
+    try:
+        profile = get_extraction_by_id(extraction_id=extraction_id, owner_id=owner_id)
+        return jsonify({'success': True, 'profile': profile}), 200
+    except SkillExtractionError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load extraction profile.'}), 500
+
+
+@app.route('/api/skill-gap/candidates/<candidate_id>/skills', methods=['GET'])
+def skill_gap_get_candidate_skills_endpoint(candidate_id):
+    """Retrieve the latest owner-authorized structured candidate skill profile."""
+    owner_id = _get_session_owner_id()
+    try:
+        profile = get_candidate_skill_profile(candidate_id=candidate_id, owner_id=owner_id)
+        return jsonify({'success': True, 'profile': profile}), 200
+    except SkillExtractionError as exc:
+        return jsonify({'success': False, 'error': exc.message, 'error_code': exc.error_code}), exc.status_code
+    except Exception:
+        return jsonify({'success': False, 'error': 'Unable to load candidate skill profile.'}), 500
 
 
 if __name__ == '__main__':

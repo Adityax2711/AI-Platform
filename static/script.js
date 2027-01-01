@@ -2408,7 +2408,8 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     // Expose shared session registry so uploads in Resume Intelligence auto-appear here
     window.HireAIResumes = {
         register: registerResume,
-        getActive: () => activeResume
+        getActive: () => activeResume,
+        getAll: () => uploadedResumes.slice()
     };
 
     resumeSelect?.addEventListener('change', () => {
@@ -4231,6 +4232,246 @@ document.getElementById('setting-toasts')?.addEventListener('change', e => {
     refreshBtn?.addEventListener('click', () => loadSkillGapView(true));
 
     window.HireAILoadSkillGapBenchmarks = () => loadSkillGapView(false);
+})();
+
+/* ══════════════════════════════════════════════════
+   10C. SKILL GAP ANALYSIS — PHASE 2 SKILL EXTRACTION & EVIDENCE
+══════════════════════════════════════════════════ */
+(function initSkillGapExtraction() {
+    const resumeSel     = document.getElementById('sg-resume-select');
+    const candIdInput   = document.getElementById('sg-candidate-id-input');
+    const histSel       = document.getElementById('sg-history-select');
+    const pdfInput      = document.getElementById('sg-pdf-input');
+    const uploadBtn     = document.getElementById('sg-upload-pdf-btn');
+    const extractBtn    = document.getElementById('sg-extract-btn');
+    const errBox        = document.getElementById('sg-ext-error-box');
+    const errText       = document.getElementById('sg-ext-error-text');
+    const loadingBox    = document.getElementById('sg-ext-loading');
+    const emptyBox      = document.getElementById('sg-ext-empty');
+    const resultsBox    = document.getElementById('sg-ext-results');
+    const warningsBox   = document.getElementById('sg-ext-warnings-box');
+    const warningsList  = document.getElementById('sg-ext-warnings-list');
+    const tbody         = document.getElementById('sg-ext-table-body');
+    const unmatchedWrap = document.getElementById('sg-unmatched-wrap');
+    const unmatchedChips = document.getElementById('sg-unmatched-chips');
+
+    if (!resumeSel || !extractBtn || !tbody) return;
+
+    let isExtracting = false;
+
+    function showExtError(msg) {
+        if (errText) errText.textContent = msg;
+        errBox?.classList.remove('hidden');
+    }
+
+    function clearExtError() {
+        errBox?.classList.add('hidden');
+    }
+
+    function syncResumeDropdown() {
+        const list = window.HireAIResumes?.getAll?.() || [];
+        const active = window.HireAIResumes?.getActive?.();
+        const prev = resumeSel.value;
+        if (!list.length) {
+            resumeSel.innerHTML = `<option value="">No resume uploaded yet</option>`;
+            return;
+        }
+        resumeSel.innerHTML = list.map(r =>
+            `<option value="${escapeHtml(r.resume_id)}">${escapeHtml(r.filename)}</option>`
+        ).join('');
+        if (prev && list.some(r => r.resume_id === prev)) resumeSel.value = prev;
+        else if (active?.resume_id && list.some(r => r.resume_id === active.resume_id)) resumeSel.value = active.resume_id;
+    }
+
+    async function loadExtractionHistory() {
+        if (!histSel) return;
+        try {
+            const res = await fetch('/api/skill-gap/extractions');
+            const data = await res.json();
+            if (!res.ok || !data.success) return;
+            const items = Array.isArray(data.extractions) ? data.extractions : [];
+            const prev = histSel.value;
+            histSel.innerHTML = `<option value="">Recent saved profiles…</option>` +
+                items.map(x => `<option value="${escapeHtml(x.extraction_id)}">${escapeHtml(x.source_filename || x.candidate_id)} · ${x.extracted_skill_count} skills</option>`).join('');
+            if (prev && items.some(x => x.extraction_id === prev)) histSel.value = prev;
+        } catch {}
+    }
+
+    function renderProfile(profile) {
+        if (!profile) return;
+        const s = profile.extraction_summary || {};
+        const setText = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setText('sg-ext-total', s.extracted_skill_count ?? 0);
+        setText('sg-ext-evfound', s.evidence_found_count ?? 0);
+        setText('sg-ext-mapped', s.benchmark_mapped_count ?? 0);
+        setText('sg-ext-unmatched', s.unmatched_skill_count ?? 0);
+        const srcName = profile.source_file?.filename || profile.candidate_id || 'Profile';
+        setText('sg-ext-meta', `${srcName} · ${profile.extraction_status}`);
+
+        const warns = Array.isArray(profile.extraction_warnings) ? profile.extraction_warnings : [];
+        if (warningsBox && warningsList) {
+            if (warns.length) {
+                warningsList.innerHTML = warns.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+                warningsBox.classList.remove('hidden');
+            } else {
+                warningsBox.classList.add('hidden');
+            }
+        }
+
+        const skills = Array.isArray(profile.extracted_skills) ? profile.extracted_skills : [];
+        tbody.innerHTML = skills.map(sk => {
+            const diffOrig = sk.original_resume_term && sk.original_resume_term.toLowerCase() !== sk.normalized_skill_name.toLowerCase();
+            const mapBadge = sk.benchmark_mapped
+                ? `<span class="soft-tag tag-violet">Mapped (${Math.round((sk.mapping_confidence || 0) * 100)}%)</span>`
+                : `<span class="soft-tag tag-blue">Additional</span>`;
+            const stCls = sk.verification_status === 'Evidence Found'
+                ? 'sg-status-found'
+                : sk.verification_status === 'Mentioned'
+                    ? 'sg-status-mentioned'
+                    : 'sg-status-verify';
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(sk.normalized_skill_name)}</strong>${diffOrig ? `<span class="sg-orig-term">Resume: "${escapeHtml(sk.original_resume_term)}"</span>` : ''}</td>
+                    <td><span class="soft-tag tag-lavender">${escapeHtml(sk.skill_category)}</span></td>
+                    <td>${mapBadge}</td>
+                    <td>${escapeHtml(sk.evidence_type)}</td>
+                    <td><div class="sg-ev-snippet">${escapeHtml(sk.evidence_text)}${sk.source_location ? `<div><span class="sg-ev-loc">${escapeHtml(sk.source_location)}</span></div>` : ''}</div></td>
+                    <td>${escapeHtml(sk.evidence_strength)}</td>
+                    <td><span class="sg-status-pill ${stCls}">${escapeHtml(sk.verification_status)}</span></td>
+                </tr>
+            `;
+        }).join('') || `<tr><td colspan="7" class="table-empty">No verifiable skills found in this resume.</td></tr>`;
+
+        const unmatched = Array.isArray(profile.unmatched_skills) ? profile.unmatched_skills : [];
+        if (unmatchedWrap && unmatchedChips) {
+            if (unmatched.length) {
+                unmatchedChips.innerHTML = unmatched.map(u => `<span class="ai-chip">${escapeHtml(u.skill_name)}</span>`).join('');
+                unmatchedWrap.classList.remove('hidden');
+            } else {
+                unmatchedWrap.classList.add('hidden');
+            }
+        }
+
+        emptyBox?.classList.add('hidden');
+        resultsBox?.classList.remove('hidden');
+    }
+
+    uploadBtn?.addEventListener('click', () => pdfInput?.click());
+    pdfInput?.addEventListener('change', async () => {
+        const file = pdfInput.files && pdfInput.files[0];
+        if (!file) return;
+        clearExtError();
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            showExtError('Only PDF (.pdf) files are accepted.');
+            pdfInput.value = '';
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            showExtError('File exceeds the maximum allowed size of 5 MB.');
+            pdfInput.value = '';
+            return;
+        }
+        const fd = new FormData();
+        fd.append('resume', file);
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = 'Uploading…';
+        try {
+            // Reuse existing Phase 1A upload endpoint (zero duplicate upload pipeline)
+            const res = await fetch('/api/resume/upload', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showExtError(data?.error || 'Unable to parse uploaded PDF.');
+                return;
+            }
+            window.HireAIResumes?.register?.({
+                resume_id: data.resume_id,
+                filename: data.filename,
+                page_count: data.page_count,
+                character_count: data.character_count,
+                extracted_text: data.extracted_text,
+            });
+            syncResumeDropdown();
+            resumeSel.value = data.resume_id;
+            showToast('PDF uploaded — ready to extract skills', 'success', 2200);
+        } catch {
+            showExtError('Network error uploading PDF resume.');
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = 'Upload PDF';
+            pdfInput.value = '';
+        }
+    });
+
+    extractBtn.addEventListener('click', async () => {
+        if (isExtracting) return;
+        clearExtError();
+        const rid = resumeSel.value;
+        if (!rid) {
+            showExtError('Please upload a PDF resume or select an existing session resume first.');
+            return;
+        }
+        isExtracting = true;
+        extractBtn.disabled = true;
+        extractBtn.querySelector('.sg-ext-label')?.classList.add('hidden');
+        extractBtn.querySelector('.sg-ext-loader')?.classList.remove('hidden');
+        emptyBox?.classList.add('hidden');
+        resultsBox?.classList.add('hidden');
+        loadingBox?.classList.remove('hidden');
+
+        try {
+            const res = await fetch('/api/skill-gap/extract', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    resume_id: rid,
+                    candidate_id: (candIdInput?.value || '').trim() || null,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success || !data.profile) {
+                showExtError(data?.error || 'Unable to extract candidate skills right now.');
+                emptyBox?.classList.remove('hidden');
+                return;
+            }
+            renderProfile(data.profile);
+            await loadExtractionHistory();
+            if (histSel) histSel.value = data.extraction_id;
+            showToast(`Extracted ${data.extracted_skill_count} evidence-backed skills`, 'success');
+        } catch {
+            showExtError('Network error calling /api/skill-gap/extract.');
+            emptyBox?.classList.remove('hidden');
+        } finally {
+            isExtracting = false;
+            extractBtn.disabled = false;
+            extractBtn.querySelector('.sg-ext-label')?.classList.remove('hidden');
+            extractBtn.querySelector('.sg-ext-loader')?.classList.add('hidden');
+            loadingBox?.classList.add('hidden');
+        }
+    });
+
+    histSel?.addEventListener('change', async () => {
+        const eid = histSel.value;
+        if (!eid) return;
+        clearExtError();
+        try {
+            const res = await fetch(`/api/skill-gap/extractions/${encodeURIComponent(eid)}`);
+            const data = await res.json();
+            if (res.ok && data.success && data.profile) {
+                renderProfile(data.profile);
+            } else {
+                showExtError(data?.error || 'Could not load saved extraction profile.');
+            }
+        } catch {
+            showExtError('Network error loading extraction profile.');
+        }
+    });
+
+    const origLoader = window.HireAILoadSkillGapBenchmarks;
+    window.HireAILoadSkillGapBenchmarks = () => {
+        syncResumeDropdown();
+        loadExtractionHistory();
+        if (typeof origLoader === 'function') origLoader();
+    };
 })();
 
 /* ══════════════════════════════════════════════════

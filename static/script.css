@@ -3661,6 +3661,87 @@ select:focus {
     .sg-summary-grid { grid-template-columns: 1fr; }
 }
 
+/* Phase 2: Resume Skill Extraction & Evidence Mapping */
+.sg-extract-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sg-extract-controls {
+    display: grid;
+    grid-template-columns: 1.25fr 0.9fr 1fr auto;
+    gap: 12px;
+    align-items: end;
+}
+
+.sg-extract-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sg-ext-results {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sg-orig-term {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-top: 2px;
+}
+
+.sg-ev-snippet {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+    max-width: 340px;
+}
+
+.sg-ev-loc {
+    display: inline-block;
+    margin-top: 3px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.69rem;
+    color: var(--violet-deep);
+    background: #F4F1FF;
+    padding: 1px 6px;
+    border-radius: 5px;
+}
+
+.sg-status-pill {
+    display: inline-flex;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sg-status-found    { background: #E6F7F0; color: #1E6D50; }
+.sg-status-mentioned { background: #EEF3FF; color: #2B56A8; }
+.sg-status-verify   { background: #FFF6E5; color: #8A5B0C; }
+
+.sg-unmatched-wrap {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--cloud-white);
+    border: 1px solid var(--border-subtle);
+}
+
+@media (max-width: 1080px) {
+    .sg-extract-controls { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+    .sg-extract-controls { grid-template-columns: 1fr; }
+}
+
 /* Live Mock Interview Room */
 .iv-room-active {
     display: flex;

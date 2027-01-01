@@ -1318,27 +1318,148 @@
                 </section>
 
                 <!-- ═══════════════════════════════════════════════
-                     VIEW 6: SKILL GAP ANALYSIS — PHASE 1 BENCHMARK ENGINE
+                     VIEW 6: SKILL GAP ANALYSIS — PHASE 1 & PHASE 2
                 ═══════════════════════════════════════════════ -->
-                <section class="view-section" id="view-skillgap" data-title="Skill Gap Analysis" data-subtitle="Phase 1: Role Competency Benchmark Engine &amp; seniority expectations">
+                <section class="view-section" id="view-skillgap" data-title="Skill Gap Analysis" data-subtitle="Phase 2: Evidence-backed resume skill extraction &amp; Phase 1 role benchmarks">
 
                     <div class="editorial-welcome">
                         <div class="welcome-copy">
                             <div class="workspace-meta">
-                                <span class="workspace-meta-item"><span class="status-dot"></span>Benchmark Engine Live</span>
+                                <span class="workspace-meta-item"><span class="status-dot"></span>Phase 1 Benchmarks Live</span>
                                 <span class="meta-sep">/</span>
-                                <span class="workspace-meta-item">Phase 1 · Foundation</span>
+                                <span class="workspace-meta-item">Phase 2 Skill Extraction Live</span>
                                 <span class="meta-sep">/</span>
                                 <span class="workspace-meta-item" id="sg-version-meta">Version —</span>
                             </div>
-                            <h2 class="welcome-title">Role Competency Benchmark Explorer</h2>
-                            <p class="welcome-desc">Inspect validated, seniority-scaled skill benchmarks, Must Have vs Preferred priorities, and normalized weights loaded directly from the HireAI backend database.</p>
+                            <h2 class="welcome-title">Skill Gap Analysis — Extraction &amp; Benchmarks</h2>
+                            <p class="welcome-desc">Extract evidence-backed skills from a candidate PDF resume, normalize terms against Phase 1 role benchmarks, and inspect validated competency expectations by seniority.</p>
                         </div>
                         <button type="button" class="btn-secondary btn-sm" id="sg-refresh-btn">Refresh Benchmarks</button>
                     </div>
 
-                    <!-- Controls Panel -->
+                    <!-- PHASE 2: RESUME SKILL EXTRACTION & EVIDENCE MAPPING -->
+                    <div class="editorial-panel sg-extract-panel" id="sg-extract-panel">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Resume Skill Extraction &amp; Evidence Mapping</h3>
+                                <p class="panel-subtitle">Phase 2 · Extracts verbatim grounded evidence from uploaded PDF resumes without inventing proficiency scores</p>
+                            </div>
+                            <span class="soft-tag tag-violet">AI Grounded · No Gap Score Yet</span>
+                        </div>
+
+                        <div class="sg-extract-controls">
+                            <div class="field-group">
+                                <label for="sg-resume-select">Candidate Resume (Session)</label>
+                                <div class="select-control">
+                                    <select id="sg-resume-select">
+                                        <option value="">No resume uploaded yet</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-candidate-id-input">Candidate ID / Label (Optional)</label>
+                                <input type="text" id="sg-candidate-id-input" class="text-input" placeholder="e.g. cand_rahul_01">
+                            </div>
+
+                            <div class="field-group">
+                                <label for="sg-history-select">Previous Extractions</label>
+                                <div class="select-control">
+                                    <select id="sg-history-select">
+                                        <option value="">Recent saved profiles…</option>
+                                    </select>
+                                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </div>
+                            </div>
+
+                            <div class="sg-extract-actions">
+                                <input type="file" id="sg-pdf-input" accept=".pdf,application/pdf" class="sr-only">
+                                <button type="button" class="btn-secondary btn-sm" id="sg-upload-pdf-btn">Upload PDF</button>
+                                <button type="button" class="btn-primary btn-sm" id="sg-extract-btn">
+                                    <span class="sg-ext-label">Extract Skills</span>
+                                    <span class="sg-ext-loader hidden"><span class="spinner"></span><span>Extracting…</span></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="resume-error-alert hidden" id="sg-ext-error-box" role="alert">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            <span id="sg-ext-error-text"></span>
+                        </div>
+
+                        <div class="resume-loading-state hidden" id="sg-ext-loading">
+                            <div class="resume-loading-spinner"></div>
+                            <h4>Extracting candidate skills &amp; verifying resume evidence…</h4>
+                            <p>Mapping canonical competencies against Phase 1 taxonomy and checking every cited quote.</p>
+                        </div>
+
+                        <div class="editorial-empty compact-empty" id="sg-ext-empty">
+                            <h4>No candidate skill profile extracted yet</h4>
+                            <p>Upload a PDF resume (or pick one already uploaded in Resume Intelligence) and click <strong>Extract Skills</strong> to build an evidence-backed profile.</p>
+                        </div>
+
+                        <div class="sg-ext-results hidden" id="sg-ext-results">
+                            <div class="ai-warnings-box hidden" id="sg-ext-warnings-box">
+                                <div class="ai-warnings-title">Extraction &amp; Grounding Warnings</div>
+                                <ul class="ai-warnings-list" id="sg-ext-warnings-list"></ul>
+                            </div>
+
+                            <div class="sg-summary-grid">
+                                <div class="sg-stat-card sg-stat-blue">
+                                    <span class="sg-stat-label">Extracted Skills</span>
+                                    <strong class="sg-stat-value" id="sg-ext-total">0</strong>
+                                    <span class="sg-stat-sub" id="sg-ext-meta">—</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-mint">
+                                    <span class="sg-stat-label">Evidence Found</span>
+                                    <strong class="sg-stat-value" id="sg-ext-evfound">0</strong>
+                                    <span class="sg-stat-sub">Project / Exp / Cert / Edu</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-violet">
+                                    <span class="sg-stat-label">Mapped to Benchmarks</span>
+                                    <strong class="sg-stat-value" id="sg-ext-mapped">0</strong>
+                                    <span class="sg-stat-sub">Phase 1 canonical taxonomy</span>
+                                </div>
+                                <div class="sg-stat-card sg-stat-neutral">
+                                    <span class="sg-stat-label">Additional (Unmatched)</span>
+                                    <strong class="sg-stat-value" id="sg-ext-unmatched">0</strong>
+                                    <span class="sg-stat-sub">Preserved valid skills</span>
+                                </div>
+                            </div>
+
+                            <div class="table-scroll">
+                                <table class="data-table sg-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Skill (Resume Term)</th>
+                                            <th>Category</th>
+                                            <th>Benchmark</th>
+                                            <th>Evidence Type</th>
+                                            <th>Grounded Resume Evidence</th>
+                                            <th>Strength</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="sg-ext-table-body"></tbody>
+                                </table>
+                            </div>
+
+                            <div class="sg-unmatched-wrap hidden" id="sg-unmatched-wrap">
+                                <div class="ai-skill-group-title">Additional Candidate Skills (Not in Current Benchmark Taxonomy)</div>
+                                <div class="ai-chip-wrap" id="sg-unmatched-chips"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PHASE 1: ROLE COMPETENCY BENCHMARK EXPLORER -->
                     <div class="editorial-panel sg-controls-panel">
+                        <div class="panel-header compact-header">
+                            <div>
+                                <h3 class="panel-title">Role Competency Benchmark Explorer</h3>
+                                <p class="panel-subtitle">Phase 1 · Reference role-seniority skill benchmarks loaded from SQLite</p>
+                            </div>
+                        </div>
                         <div class="sg-filter-grid">
                             <div class="field-group">
                                 <label for="sg-role-select">Job Role</label>
@@ -1456,14 +1577,14 @@
                     <!-- Upcoming Phases (Clearly Marked) -->
                     <div class="cs-grid-2">
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-pink">Coming in Phase 2</span>
-                            <h3>Candidate Gap Severity Tagging</h3>
-                            <p>Compare extracted candidate skills against these validated benchmarks to separate critical must-have gaps from coachable areas.</p>
+                            <span class="soft-tag tag-pink">Coming in Phase 3</span>
+                            <h3>Deterministic Gap Score &amp; Severity Tagging</h3>
+                            <p>Compare Phase 2 candidate skill profiles against Phase 1 role benchmarks to compute gap severity without AI guesswork.</p>
                         </div>
                         <div class="surface-card cs-mini-card">
-                            <span class="soft-tag tag-lavender">Coming in Phase 3</span>
+                            <span class="soft-tag tag-lavender">Coming in Phase 4</span>
                             <h3>AI Upskilling &amp; 90-Day Plan</h3>
-                            <p>Generate tailored learning roadmaps and milestone tracking once candidate-to-role gap analysis is active.</p>
+                            <p>Generate tailored learning roadmaps and milestone tracking once gap analysis is active.</p>
                         </div>
                     </div>
                 </section>
